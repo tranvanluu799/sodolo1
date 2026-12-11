@@ -1,0 +1,3471 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sơ Đồ Lô & GPS — Đội Sản Xuất Trần Văn Lưu</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --primary: #15803d;
+      --primary-dark: #14532d;
+      --primary-light: #dcfce7;
+      --accent: #0284c7;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 40px;
+    }
+
+    .app-toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 4000;
+      max-width: 420px;
+      padding: 11px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      background: #1e293b;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      display: none;
+    }
+    .app-toast.show { display: block; }
+    .app-toast.ok { background: #15803d; }
+    .app-toast.err { background: #dc2626; }
+    .app-toast.info { background: #0284c7; }
+
+    header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 16px 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+      position: sticky;
+      top: 0;
+      z-index: 500;
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .header-title h1 { font-size: 19px; font-weight: 700; letter-spacing: 0.2px; }
+    .header-title p { font-size: 12.5px; opacity: 0.92; margin-top: 2px; }
+
+    .header-actions-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stats-pill {
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .role-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.35);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: 0.15s ease;
+    }
+    .role-pill.is-viewer {
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+    }
+    .role-pill.is-viewer:hover {
+      background: rgba(255,255,255,0.26);
+    }
+    .role-pill.is-admin {
+      background: #fef08a;
+      color: #713f12;
+      border-color: #fde047;
+    }
+
+    .container { max-width: 1440px; margin: 16px auto 0; padding: 0 16px; }
+
+    .sync-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .sync-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .sync-row input {
+      flex: 1;
+      min-width: 240px;
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .sync-status { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .sync-status.ok { color: var(--primary); font-weight: 600; }
+    .sync-status.err { color: var(--danger); font-weight: 600; }
+    .sync-status.loading { color: var(--accent); font-weight: 600; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { background: #0369a1; }
+    .btn-warn { background: var(--warn); color: #fff; }
+    .btn-warn:hover { background: #b45309; }
+    .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .filters input, .filters select {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      font-size: 13px;
+      min-width: 165px;
+    }
+
+    .filters input.search-box { flex: 1; min-width: 220px; }
+
+    .view-tabs {
+      display: flex;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: #fff;
+      color: var(--primary-dark);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .lot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 12px;
+    }
+
+    .lot-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .lot-card:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.07); }
+    .lot-card.has-gps { border-left: 4px solid var(--primary); }
+
+    .lot-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .lot-code { font-size: 15px; font-weight: 700; color: var(--primary-dark); word-break: break-word; }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--primary-light); color: var(--primary-dark); }
+    .badge-no { background: #f1f5f9; color: #64748b; }
+
+    .lot-meta { font-size: 12px; color: var(--muted); min-height: 18px; }
+    .lot-coords {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      padding: 6px 8px;
+      border-radius: 7px;
+      color: #0f172a;
+    }
+
+    .lot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    #mapPanel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    #map { width: 100%; height: 70vh; min-height: 460px; }
+
+    #excelPanel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+
+    .excel-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .excel-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: #334155;
+      align-items: center;
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid #94a3b8;
+      display: inline-block;
+    }
+
+    .zoom-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .zoom-controls input[type="range"] {
+      width: 88px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .excel-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .excel-workspace { grid-template-columns: 1fr; }
+    }
+
+    .excel-grid-scroll {
+      overflow: auto;
+      max-height: 75vh;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 10px;
+      position: relative;
+    }
+
+    .excel-scaled-box {
+      position: relative;
+      display: inline-block;
+    }
+
+    .excel-inner-scaler {
+      transform-origin: top left;
+      position: relative;
+    }
+
+    .excel-canvas-wrap {
+      position: relative;
+      display: inline-block;
+    }
+
+    .excel-canvas-wrap.is-drawing-mode {
+      cursor: crosshair;
+    }
+
+    table.excel-diagram-table {
+      border-collapse: collapse;
+      table-layout: fixed;
+      background: #ffffff;
+      user-select: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    table.excel-diagram-table td {
+      width: 34px;
+      height: 25px;
+      min-width: 34px;
+      max-width: 34px;
+      padding: 0 1px;
+      text-align: center;
+      vertical-align: middle;
+      font-size: 10px;
+      line-height: 1.05;
+      color: #475569;
+      border: 0.5px solid #eef2f6;
+      overflow: hidden;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    table.excel-diagram-table td.has-border-t { border-top: 1.6px solid #334155; }
+    table.excel-diagram-table td.has-border-r { border-right: 1.6px solid #334155; }
+    table.excel-diagram-table td.has-border-b { border-bottom: 1.6px solid #334155; }
+    table.excel-diagram-table td.has-border-l { border-left: 1.6px solid #334155; }
+    table.excel-diagram-table td.has-thick { border-width: 2.2px; border-color: #0f172a; }
+    table.excel-diagram-table td.custom-border-cell { border-style: solid; }
+
+    table.excel-diagram-table td.lot-cell {
+      background: #f0fdf4;
+      color: #14532d;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid #86efac;
+    }
+
+    table.excel-diagram-table td.lot-cell:hover {
+      background: #bbf7d0;
+      z-index: 2;
+      outline: 2px solid #15803d;
+    }
+
+    table.excel-diagram-table td.lot-cell.has-gps-cell {
+      background: #dcfce7;
+      color: #14532d;
+      box-shadow: inset 0 0 0 1.5px #16a34a;
+    }
+
+    table.excel-diagram-table td.lot-cell.unmatched-lot {
+      background: #fff7ed;
+      color: #9a3412;
+      border-color: #fdba74;
+    }
+
+    table.excel-diagram-table td.lot-cell.dup-lot {
+      background: #fef9c3;
+      color: #854d0e;
+      border-color: #facc15;
+    }
+
+    table.excel-diagram-table td.lot-cell.pinned-cell {
+      background: #dbeafe !important;
+      color: #1e3a8a !important;
+      outline: 2.5px solid #1d4ed8 !important;
+      z-index: 3;
+    }
+
+    table.excel-diagram-table td.selected-cell {
+      outline: 2.5px solid #0284c7 !important;
+      outline-offset: -1.5px;
+      z-index: 4;
+    }
+
+    body.role-admin table.excel-diagram-table td.edit-mode-cell {
+      cursor: cell;
+    }
+    body.role-admin table.excel-diagram-table td.edit-mode-cell:hover {
+      background: #e0f2fe !important;
+      outline: 1.5px dashed #0284c7;
+    }
+
+    .cell-inline-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 2px solid #0284c7;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-align: center;
+      padding: 0 2px;
+      z-index: 20;
+      outline: none;
+    }
+
+    .excel-shapes-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .excel-shapes-svg .svg-shape-group {
+      pointer-events: auto;
+    }
+    .excel-shapes-svg .shape-handle {
+      pointer-events: auto;
+      cursor: grab;
+    }
+    .excel-shapes-svg .shape-handle:active {
+      cursor: grabbing;
+    }
+
+    .excel-shapes-html-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .excel-shape-item {
+      position: absolute;
+      pointer-events: auto;
+      cursor: move;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2px 5px;
+      line-height: 1.15;
+      user-select: none;
+      box-sizing: border-box;
+    }
+    .excel-shape-item.shape-rect {
+      border: 2px solid #0284c7;
+      background: rgba(224, 242, 254, 0.28);
+      border-radius: 3px;
+      color: #0f172a;
+    }
+    .excel-shape-item.shape-ellipse {
+      border: 2px solid #0284c7;
+      background: rgba(224, 242, 254, 0.28);
+      border-radius: 999px;
+      color: #0f172a;
+    }
+    .excel-shape-item.shape-label {
+      border: 1px dashed rgba(2, 132, 199, 0.65);
+      background: rgba(255, 255, 255, 0.88);
+      border-radius: 4px;
+      color: #0f172a;
+    }
+    .excel-shape-item.shape-selected {
+      outline: 2px solid #f59e0b;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+      z-index: 15;
+    }
+
+    .floating-hover-tip {
+      position: fixed;
+      z-index: 3000;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.95);
+      color: #ffffff;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      max-width: 280px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: none;
+    }
+
+    .inspector-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .inspector-card.dup-card { border-left: 4px solid #eab308; background: #fefce8; }
+    .inspector-row { font-size: 12.5px; margin-bottom: 4px; color: #334155; }
+    .inspector-row strong { color: #0f172a; }
+
+    .excel-edit-bar {
+      display: none;
+      background: #f0f9ff;
+      border: 1px solid #7dd3fc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      color: #0c4a6e;
+    }
+
+    .fmt-toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #bae6fd;
+    }
+    .fmt-btn {
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .fmt-btn.active-fmt {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0369a1;
+    }
+    .fmt-select {
+      padding: 4px 6px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .fmt-color-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .fmt-color-wrap input[type="color"] {
+      width: 22px;
+      height: 20px;
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 480px;
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .modal.modal-wide { max-width: 760px; }
+
+    .modal h2 { font-size: 17px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .modal p.sub { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+
+    .form-group { margin-bottom: 11px; }
+    .form-group label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    .form-group input, .form-group textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13.5px;
+    }
+
+    .gps-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .gps-status { font-size: 12px; color: #166534; margin-top: 6px; font-weight: 500; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+    pre.code-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      max-height: 360px;
+      overflow: auto;
+      line-height: 1.45;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .lot-map-label {
+      background: rgba(20, 83, 45, 0.92);
+      color: #ffffff;
+      border: 1px solid #dcfce7;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+      white-space: nowrap;
+    }
+    .lot-map-label::before {
+      border-top-color: rgba(20, 83, 45, 0.92) !important;
+    }
+  </style>
+</head>
+<body>
+
+<div id="appToast" class="app-toast" role="status" aria-live="polite"></div>
+
+<header>
+  <div class="header-inner">
+    <div class="header-title">
+      <h1>🗺️ SƠ ĐỒ LÔ &amp; DẪN ĐƯỜNG GPS — ĐỘI TRẦN VĂN LƯU</h1>
+      <p>Sơ đồ trực quan như Excel, đồng bộ 2 chiều 100% (tên ô, định dạng, đường thẳng/cong/shapes &amp; GPS) với Google Sheet</p>
+    </div>
+    <div class="header-actions-group">
+      <button type="button" id="roleBadgeBtn" class="role-pill is-viewer" onclick="openRoleModal()" title="Chuyển đổi giữa Người xem và Admin">
+        👁️ Chế độ: Người xem (Bấm đăng nhập Admin)
+      </button>
+      <div class="stats-pill" id="statsPill">0 / 0 lô có tọa độ</div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="sync-card admin-only" data-admin-display="block" style="display:none;">
+    <div class="sync-row">
+      <input type="url" id="gasUrlInput" placeholder="Dán URL Web App Google Apps Script (https://script.google.com/macros/s/.../exec)" onchange="saveGasUrl(this.value)" />
+      <button type="button" class="btn btn-accent btn-sm" onclick="pullFromSheet(true)">⬇️ Tải từ Sheet</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="pushToSheet(true, 'all')">⬆️ Đẩy 100% lên Sheet</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="openGasScriptModal()">📜 Mã Apps Script</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="changeAdminPin()">🔑 Đổi PIN</button>
+      <span class="sync-status" id="syncStatus">Chưa kết nối</span>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="filters">
+      <input type="text" id="searchInput" class="search-box" placeholder="🔍 Tìm mã lô (VD: 73A, TL183, RRIV124, năm trồng...)" oninput="renderLots()" />
+      <select id="statusFilter" onchange="renderLots()">
+        <option value="all">Tất cả trạng thái GPS</option>
+        <option value="has">Đã có tọa độ GPS</option>
+        <option value="missing">Chưa có tọa độ GPS</option>
+      </select>
+      <select id="groupFilter" onchange="renderLots()">
+        <option value="all">Tất cả cụm lô</option>
+      </select>
+    </div>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <button type="button" class="btn btn-primary btn-sm admin-only" data-admin-display="inline-flex" style="display:none;" onclick="openAddLotModal()">➕ Thêm lô</button>
+      <button type="button" class="btn btn-outline btn-sm admin-only" data-admin-display="inline-flex" style="display:none;" onclick="exportCSV()">💾 Xuất CSV</button>
+      <label class="btn btn-outline btn-sm admin-only" data-admin-display="inline-flex" style="display:none; cursor:pointer;">
+        📂 Nhập CSV/JSON
+        <input type="file" id="importFileInput" accept=".csv,.json" style="display:none" onchange="importData(event)" />
+      </label>
+      <div class="view-tabs">
+        <button type="button" class="tab-btn active" id="tabExcelBtn" onclick="switchTab('excel')">📊 Sơ đồ Excel</button>
+        <button type="button" class="tab-btn" id="tabGridBtn" onclick="switchTab('grid')">📋 Danh sách lô</button>
+        <button type="button" class="tab-btn" id="tabMapBtn" onclick="switchTab('map')">🗺️ Bản đồ vệ tinh</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="excelPanel">
+    <div class="excel-toolbar">
+      <div class="excel-legend">
+        <span class="legend-item"><span class="legend-swatch" style="background:#dcfce7;border-color:#16a34a;"></span> Có GPS</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#f0fdf4;border-color:#86efac;"></span> Chưa GPS</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#fef9c3;border-color:#facc15;"></span> Trùng tên ô / nhiều bản ghi</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#fff7ed;border-color:#fdba74;"></span> Chưa khớp mã danh sách</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#dbeafe;border-color:#1d4ed8;"></span> Đang ghim</span>
+        <span id="diagramSyncMetaBadge" style="background:#f1f5f9;color:#334155;padding:3px 9px;border-radius:999px;font-weight:700;border:1px solid #cbd5e1;">📌 Trạng thái sơ đồ: Đang tải...</span>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <div class="zoom-controls" title="Thu phóng sơ đồ trực quan">
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 7px;" onclick="zoomOutExcel()">➖</button>
+          <input type="range" id="excelZoomSlider" min="40" max="180" value="100" oninput="applyExcelZoom(this.value / 100, true)" />
+          <span id="excelZoomLabel">100%</span>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 7px;" onclick="zoomInExcel()">➕</button>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 7px;" onclick="fitExcelToView(true)">⛶ Vừa màn</button>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 7px;" onclick="resetZoomExcel()">100%</button>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-outline admin-only" data-admin-display="inline-flex" style="display:none;" id="toggleEditLayoutBtn" onclick="toggleExcelLayoutEdit()">🛠️ Chế độ chỉnh tên ô</button>
+        <button type="button" class="btn btn-sm btn-outline admin-only" data-admin-display="inline-flex" style="display:none;" onclick="exportExcelLayoutJSON()">📤 Xuất sơ đồ JSON</button>
+        <label class="btn btn-sm btn-outline admin-only" data-admin-display="inline-flex" style="display:none; cursor:pointer;">
+          📥 Nhập sơ đồ JSON
+          <input type="file" id="importExcelLayoutInput" accept=".json" style="display:none" onchange="importExcelLayoutJSON(event)" />
+        </label>
+        <button type="button" class="btn btn-sm btn-outline admin-only" data-admin-display="inline-flex" style="display:none;" onclick="resetExcelLayout()">↺ Mặc định sơ đồ</button>
+      </div>
+    </div>
+
+    <div class="excel-edit-bar admin-only" data-admin-display="block" id="excelEditBar" style="display:none;">
+      <div>
+        <strong>🛠️ Chế độ chỉnh sửa sơ đồ (Admin):</strong> Nhấp ô để chọn/sửa tên lô (Enter lưu, ESC hủy), định dạng chữ/nền/viền ô, hoặc vẽ đường thẳng, đường cong, mũi tên, khung chữ &amp; shapes. Mọi thay đổi tự động đồng bộ 100% lên Google Sheet!
+      </div>
+      <div class="fmt-toolbar-row">
+        <span id="excelSelectedCellLabel" style="font-weight:700;color:#0369a1;margin-right:4px;">Chưa chọn ô / Shape</span>
+        <button type="button" class="fmt-btn" id="excelBoldBtn" onclick="toggleExcelFormat('bold')"><b>B</b></button>
+        <button type="button" class="fmt-btn" id="excelItalicBtn" onclick="toggleExcelFormat('italic')"><i>I</i></button>
+        <button type="button" class="fmt-btn" id="excelUnderlineBtn" onclick="toggleExcelFormat('underline')"><u>U</u></button>
+        <select class="fmt-select" id="excelFontSizeSelect" title="Cỡ chữ" onchange="applyExcelFontSize(this.value)">
+          <option value="8">8px</option>
+          <option value="9">9px</option>
+          <option value="10" selected>10px</option>
+          <option value="11">11px</option>
+          <option value="12">12px</option>
+          <option value="14">14px</option>
+          <option value="16">16px</option>
+        </select>
+        <span class="fmt-color-wrap" title="Màu chữ / màu nét">
+          <span>Chữ/Nét</span>
+          <input type="color" id="excelTextColorInput" value="#0f172a" onchange="applyExcelTextColor(this.value)" />
+        </span>
+        <span class="fmt-color-wrap" title="Màu nền ô">
+          <span>Nền ô</span>
+          <input type="color" id="excelBgColorInput" value="#dcfce7" onchange="applyExcelBgColor(this.value)" />
+        </span>
+        <button type="button" class="fmt-btn" title="Canh trái" onclick="applyExcelAlign('left')">⬅</button>
+        <button type="button" class="fmt-btn" title="Canh giữa" onclick="applyExcelAlign('center')">↔</button>
+        <button type="button" class="fmt-btn" title="Canh phải" onclick="applyExcelAlign('right')">➡</button>
+        <button type="button" class="fmt-btn" title="Xóa định dạng ô" onclick="clearExcelCellFormat()">🧹 Xóa định dạng</button>
+      </div>
+
+      <div class="fmt-toolbar-row" title="Tùy chỉnh viền ô">
+        <span style="font-weight:700;color:#0f172a;">Viền ô:</span>
+        <button type="button" class="fmt-btn" onclick="applyExcelCellBorder('all')">▣ Tất cả</button>
+        <button type="button" class="fmt-btn" onclick="applyExcelCellBorder('top')">⬆ Trên</button>
+        <button type="button" class="fmt-btn" onclick="applyExcelCellBorder('bottom')">⬇ Dưới</button>
+        <button type="button" class="fmt-btn" onclick="applyExcelCellBorder('left')">⬅ Trái</button>
+        <button type="button" class="fmt-btn" onclick="applyExcelCellBorder('right')">➡ Phải</button>
+        <button type="button" class="fmt-btn" onclick="applyExcelCellBorder('none')">⬜ Bỏ viền</button>
+        <span class="fmt-color-wrap" title="Màu viền ô">
+          <span>Màu viền</span>
+          <input type="color" id="excelBorderColorInput" value="#0f172a" onchange="applyExcelBorderStyle()" />
+        </span>
+        <select class="fmt-select" id="excelBorderWidthSelect" title="Độ dày viền ô" onchange="applyExcelBorderStyle()">
+          <option value="1.5">Mảnh (1.5px)</option>
+          <option value="2.2" selected>Vừa (2.2px)</option>
+          <option value="3.5">Đậm (3.5px)</option>
+        </select>
+      </div>
+
+      <div class="fmt-toolbar-row">
+        <span style="font-weight:700;color:#0f172a;">Vẽ / Hình:</span>
+        <button type="button" class="fmt-btn" id="shapeToolLineBtn" onclick="setShapeTool('line')">📏 Đường thẳng</button>
+        <button type="button" class="fmt-btn" id="shapeToolCurveBtn" onclick="setShapeTool('curve')">〰️ Đường cong</button>
+        <button type="button" class="fmt-btn" id="shapeToolArrowBtn" onclick="setShapeTool('arrow')">🏹 Mũi tên</button>
+        <button type="button" class="fmt-btn" id="shapeToolRectBtn" onclick="setShapeTool('rect')">▭ Chữ nhật</button>
+        <button type="button" class="fmt-btn" id="shapeToolEllipseBtn" onclick="setShapeTool('ellipse')">⬭ Hình tròn</button>
+        <button type="button" class="fmt-btn" id="shapeToolLabelBtn" onclick="setShapeTool('label')">🏷️ Khung chữ</button>
+        <select class="fmt-select" id="shapeStrokeWidthSelect" title="Độ dày nét vẽ" onchange="applyShapeStrokeConfig()">
+          <option value="1.5">Nét 1.5px</option>
+          <option value="2.5" selected>Nét 2.5px</option>
+          <option value="4">Nét 4px</option>
+        </select>
+        <select class="fmt-select" id="shapeLineDashSelect" title="Kiểu nét vẽ" onchange="applyShapeStrokeConfig()">
+          <option value="solid" selected>Nét liền</option>
+          <option value="dashed">Nét đứt</option>
+          <option value="dotted">Nét chấm</option>
+        </select>
+        <button type="button" class="fmt-btn" style="color:#dc2626;border-color:#fca5a5;" onclick="deleteSelectedShape()">🗑️ Xóa Shape</button>
+        <span id="shapeActiveHint" style="display:none;background:#fef08a;color:#713f12;padding:3px 8px;border-radius:6px;font-weight:700;"></span>
+      </div>
+    </div>
+
+    <div class="excel-workspace">
+      <div class="excel-grid-scroll" id="excelGridScroll">
+        <div class="excel-scaled-box" id="excelScaledBox">
+          <div class="excel-inner-scaler" id="excelInnerScaler">
+            <div class="excel-canvas-wrap" id="excelCanvasWrap" onmousedown="onCanvasPointerDown(event)">
+              <table class="excel-diagram-table" id="excelDiagramTable"></table>
+              <svg class="excel-shapes-svg" id="excelShapesSvgLayer"></svg>
+              <div class="excel-shapes-html-layer" id="excelShapesHtmlLayer"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="inspector-card" style="margin-bottom:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:14px;color:var(--primary-dark);">📌 Thông tin ô / lô</strong>
+            <span class="badge badge-no" id="inspectorMatchCount">0 lô</span>
+          </div>
+          <div id="inspectorBody" style="font-size:12.5px;color:#475569;">
+            Trỏ chuột vào ô lô để xem nhanh hoặc <strong>nhấp vào một ô lô</strong> để cố định thông tin và mở dẫn đường Google Maps.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="floating-hover-tip" id="floatingHoverTip"></div>
+
+  <div id="gridPanel" style="display:none;">
+    <div class="lot-grid" id="lotGrid"></div>
+  </div>
+
+  <div id="mapPanel">
+    <div style="padding:10px 14px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <span style="font-size:13px; color:#334155;">Bấm vào từng điểm ghim lô để xem ghi chú và mở dẫn đường Google Maps.</span>
+      <button type="button" class="btn btn-sm btn-accent" onclick="locateMeOnMap()">📍 Vị trí của tôi</button>
+    </div>
+    <div id="map"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="gasScriptModal">
+  <div class="modal modal-wide">
+    <h2>
+      <span>📜 Mã Google Apps Script Đồng Bộ 100% Sơ Đồ &amp; GPS</span>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeGasScriptModal()">✕</button>
+    </h2>
+    <p class="sub">Dán toàn bộ mã dưới đây vào Google Apps Script của file Google Sheet, sau đó Deploy Web App (Execute as: Me, Who has access: Anyone).</p>
+    <pre class="code-box" id="gasScriptCodeBlock">const SHEET_LOTS = 'ToaDo_GPS_Lo';
+const SHEET_DIAGRAM = 'SoDo_Excel_Full';
+const SHEET_CELLS_VIEW = 'SoDo_O_Lo';
+const SHEET_SHAPES_VIEW = 'SoDo_Hinh_Ve';
+
+function doGet(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const lots = readLots_(ss);
+    const diagram = readFullDiagram_(ss);
+    return jsonResponse_({
+      status: 'ok',
+      lots: lots,
+      data: lots,
+      diagram: diagram
+    });
+  } catch (err) {
+    return jsonResponse_({ status: 'error', message: err.message });
+  }
+}
+
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return jsonResponse_({ status: 'error', message: 'Empty POST body' });
+    }
+    const payload = JSON.parse(e.postData.contents);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const scope = payload.scope || 'all';
+    const incomingLots = Array.isArray(payload.lots)
+      ? payload.lots
+      : (Array.isArray(payload.data) ? payload.data : null);
+
+    if (scope !== 'diagram' && Array.isArray(incomingLots)) {
+      writeLots_(ss, incomingLots);
+    }
+
+    if (scope !== 'lots' && payload.diagram && typeof payload.diagram === 'object') {
+      writeFullDiagram_(ss, payload.diagram);
+    }
+
+    const updatedLots = readLots_(ss);
+    const updatedDiagram = readFullDiagram_(ss);
+    return jsonResponse_({
+      status: 'ok',
+      lots: updatedLots,
+      lotsCount: updatedLots.length,
+      diagramCellsCount: Object.keys(updatedDiagram.cells || {}).length,
+      diagramShapesCount: (updatedDiagram.shapes || []).length
+    });
+  } catch (err) {
+    return jsonResponse_({ status: 'error', message: err.message });
+  }
+}
+
+function readLots_(ss) {
+  const sh = ss.getSheetByName(SHEET_LOTS);
+  if (!sh) return [];
+  const values = sh.getDataRange().getValues();
+  if (values.length &lt;= 1) return [];
+  const headers = values[0].map(h =&gt; String(h).trim());
+  return values.slice(1).filter(r =&gt; r &amp;&amp; (r[0] || r[1] || r[2])).map(r =&gt; {
+    const obj = {};
+    headers.forEach((h, idx) =&gt; {
+      obj[h] = r[idx] !== undefined && r[idx] !== null ? String(r[idx]) : '';
+    });
+    return obj;
+  });
+}
+
+function writeLots_(ss, lots) {
+  let sh = ss.getSheetByName(SHEET_LOTS);
+  if (!sh) sh = ss.insertSheet(SHEET_LOTS);
+  const headers = ['id', 'lotName', 'lotCode', 'group', 'plantYear', 'area', 'clone', 'station', 'lat', 'lng', 'note', 'updatedAt'];
+  const rows = [headers];
+  lots.forEach(item =&gt; {
+    rows.push(headers.map(h =&gt; item[h] !== undefined && item[h] !== null ? String(item[h]) : ''));
+  });
+  sh.clearContents();
+  sh.getRange(1, 1, rows.length, headers.length).setValues(rows);
+  sh.getRange(2, 3, Math.max(1, rows.length - 1), 1).setNumberFormat('@');
+  sh.getRange(2, 6, Math.max(1, rows.length - 1), 1).setNumberFormat('@');
+  sh.getRange(2, 9, Math.max(1, rows.length - 1), 2).setNumberFormat('@');
+  sh.getRange(2, 12, Math.max(1, rows.length - 1), 1).setNumberFormat('@');
+}
+
+function colToLetter_(c) {
+  let col = Number(c) + 1;
+  let s = '';
+  while (col &gt; 0) {
+    const rem = (col - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    col = Math.floor((col - 1) / 26);
+  }
+  return s;
+}
+
+function normalizeCoordKey_(raw) {
+  const str = String(raw || '').replace(/^'/, '').trim();
+  if (!str) return '';
+  const mRc = str.match(/^(\d+)\s*,\s*(\d+)$/);
+  if (mRc) return Number(mRc[1]) + ',' + Number(mRc[2]);
+  const mA1 = str.match(/^([A-Za-z]+)\s*(\d+)$/);
+  if (mA1) {
+    const lets = mA1[1].toUpperCase();
+    let col = 0;
+    for (let i = 0; i &lt; lets.length; i++) col = col * 26 + (lets.charCodeAt(i) - 64);
+    const r = Number(mA1[2]) - 1;
+    const c = col - 1;
+    if (r &gt;= 0 &amp;&amp; c &gt;= 0) return r + ',' + c;
+  }
+  return '';
+}
+
+function readFullDiagram_(ss) {
+  const sh = ss.getSheetByName(SHEET_DIAGRAM);
+  if (sh) {
+    const rawJson = sh.getRange(2, 1).getValue();
+    if (rawJson) {
+      try {
+        const parsed = JSON.parse(String(rawJson));
+        if (parsed &amp;&amp; typeof parsed === 'object') {
+          return {
+            version: parsed.version || 6,
+            cells: parsed.cells || {},
+            styles: parsed.styles || {},
+            shapes: Array.isArray(parsed.shapes) ? parsed.shapes : [],
+            meta: parsed.meta || {}
+          };
+        }
+      } catch (e) {}
+    }
+  }
+
+  const cells = {};
+  const styles = {};
+  const cellSh = ss.getSheetByName(SHEET_CELLS_VIEW);
+  if (cellSh) {
+    const data = cellSh.getDataRange().getValues();
+    if (data.length &gt; 1) {
+      for (let i = 1; i &lt; data.length; i++) {
+        const key = normalizeCoordKey_(data[i][1] || data[i][0]);
+        if (!key) continue;
+        const lotVal = data[i][4] !== undefined && data[i][4] !== null ? String(data[i][4]).trim() : '';
+        if (lotVal) cells[key] = lotVal;
+        const st = {};
+        if (data[i][5] === true || String(data[i][5]).toLowerCase() === 'true') st.bold = true;
+        if (data[i][6] === true || String(data[i][6]).toLowerCase() === 'true') st.italic = true;
+        if (data[i][7] === true || String(data[i][7]).toLowerCase() === 'true') st.underline = true;
+        if (data[i][8]) st.fontSize = Number(data[i][8]) || 10;
+        if (data[i][9]) st.color = String(data[i][9]);
+        if (data[i][10]) st.bg = String(data[i][10]);
+        if (data[i][11]) st.align = String(data[i][11]);
+        if (data[i][12]) {
+          try {
+            const parsedBorders = JSON.parse(String(data[i][12]));
+            if (parsedBorders &amp;&amp; typeof parsedBorders === 'object') st.borders = parsedBorders;
+          } catch (be) {}
+        }
+        if (Object.keys(st).length &gt; 0) styles[key] = st;
+      }
+    }
+  }
+
+  const shapes = [];
+  const shpSh = ss.getSheetByName(SHEET_SHAPES_VIEW);
+  if (shpSh) {
+    const sData = shpSh.getDataRange().getValues();
+    if (sData.length &gt; 1) {
+      for (let i = 1; i &lt; sData.length; i++) {
+        if (!sData[i][1]) continue;
+        const item = {
+          id: String(sData[i][0] || ('shp_' + i)),
+          type: String(sData[i][1]),
+          x1: Number(sData[i][2]) || 0,
+          y1: Number(sData[i][3]) || 0,
+          x2: Number(sData[i][4]) || 0,
+          y2: Number(sData[i][5]) || 0,
+          text: String(sData[i][8] || ''),
+          stroke: String(sData[i][9] || '#0284c7'),
+          strokeWidth: Number(sData[i][10]) || 2.5,
+          fontSize: Number(sData[i][11]) || 11,
+          bold: sData[i][12] === true || String(sData[i][12]).toLowerCase() === 'true',
+          dashType: String(sData[i][13] || 'solid'),
+          italic: sData[i][14] === true || String(sData[i][14]).toLowerCase() === 'true'
+        };
+        if (sData[i][6] !== '' &amp;&amp; sData[i][6] !== null &amp;&amp; !isNaN(Number(sData[i][6]))) item.cx = Number(sData[i][6]);
+        if (sData[i][7] !== '' &amp;&amp; sData[i][7] !== null &amp;&amp; !isNaN(Number(sData[i][7]))) item.cy = Number(sData[i][7]);
+        shapes.push(item);
+      }
+    }
+  }
+
+  return { version: 6, cells: cells, styles: styles, shapes: shapes, meta: {} };
+}
+
+function writeFullDiagram_(ss, diagram) {
+  let sh = ss.getSheetByName(SHEET_DIAGRAM);
+  if (!sh) sh = ss.insertSheet(SHEET_DIAGRAM);
+  sh.clearContents();
+
+  const cellsObj = (diagram.cells &amp;&amp; typeof diagram.cells === 'object') ? diagram.cells : {};
+  const stylesObj = (diagram.styles &amp;&amp; typeof diagram.styles === 'object') ? diagram.styles : {};
+  const shapesArr = Array.isArray(diagram.shapes) ? diagram.shapes : [];
+  const compactDiagram = {
+    version: diagram.version || 6,
+    cells: cellsObj,
+    styles: stylesObj,
+    shapes: shapesArr,
+    meta: diagram.meta || { updatedAt: new Date().toISOString() }
+  };
+
+  sh.getRange(1, 1, 1, 5).setValues([['JSON_DIAGRAM', 'SO_O_LO', 'SO_DINH_DANG', 'SO_HINH_VE', 'UPDATED_AT']]);
+  sh.getRange(2, 1, 1, 5).setValues([[
+    JSON.stringify(compactDiagram),
+    Object.keys(cellsObj).length,
+    Object.keys(stylesObj).length,
+    shapesArr.length,
+    new Date()
+  ]]);
+
+  let cellSh = ss.getSheetByName(SHEET_CELLS_VIEW);
+  if (!cellSh) cellSh = ss.insertSheet(SHEET_CELLS_VIEW);
+  cellSh.clearContents();
+  const allKeys = {};
+  Object.keys(cellsObj).forEach(function(k) { allKeys[k] = true; });
+  Object.keys(stylesObj).forEach(function(k) { allKeys[k] = true; });
+
+  const cellRows = [['O_Excel', 'ToaDo_O', 'Hang_Excel', 'Cot_Excel', 'Ten_Lo', 'In_Dam', 'In_Nghieng', 'Gach_Chan', 'Co_Chu', 'Mau_Chu', 'Mau_Nen', 'Canh_Le', 'Vien_O']];
+  Object.keys(allKeys).sort(function(a, b) {
+    const pa = a.split(',').map(Number);
+    const pb = b.split(',').map(Number);
+    return (pa[0] - pb[0]) || (pa[1] - pb[1]);
+  }).forEach(function(k) {
+    const parts = k.split(',');
+    const rIdx = Number(parts[0]) || 0;
+    const cIdx = Number(parts[1]) || 0;
+    const colLet = colToLetter_(cIdx);
+    const rowNum = rIdx + 1;
+    const st = stylesObj[k] || {};
+    const borderJson = (st.borders && typeof st.borders === 'object' && Object.keys(st.borders).length &gt; 0)
+      ? JSON.stringify(st.borders)
+      : '';
+    cellRows.push([
+      colLet + rowNum,
+      "'" + k,
+      rowNum,
+      colLet,
+      cellsObj[k] || '',
+      Boolean(st.bold),
+      Boolean(st.italic),
+      Boolean(st.underline),
+      Number(st.fontSize) || 10,
+      st.color || '',
+      st.bg || '',
+      st.align || 'center',
+      borderJson
+    ]);
+  });
+  if (cellRows.length &gt; 1) {
+    const range = cellSh.getRange(1, 1, cellRows.length, 13);
+    range.setValues(cellRows);
+    cellSh.getRange(2, 1, cellRows.length - 1, 2).setNumberFormat('@');
+  } else {
+    cellSh.getRange(1, 1, 1, 13).setValues([cellRows[0]]);
+  }
+
+  let shpSh = ss.getSheetByName(SHEET_SHAPES_VIEW);
+  if (!shpSh) shpSh = ss.insertSheet(SHEET_SHAPES_VIEW);
+  shpSh.clearContents();
+  const shpRows = [['ID_Hinh', 'Loai_Hinh', 'X1', 'Y1', 'X2', 'Y2', 'CX_UonCong', 'CY_UonCong', 'Noi_Dung', 'Mau_Net', 'Do_Day', 'Co_Chu', 'In_Dam', 'Kieu_Net', 'In_Nghieng']];
+  shapesArr.forEach(function(s) {
+    shpRows.push([
+      String(s.id || ''),
+      String(s.type || 'rect'),
+      Number(s.x1) || 0,
+      Number(s.y1) || 0,
+      Number(s.x2) || 0,
+      Number(s.y2) || 0,
+      (s.cx !== undefined && s.cx !== '') ? Number(s.cx) : '',
+      (s.cy !== undefined && s.cy !== '') ? Number(s.cy) : '',
+      String(s.text || ''),
+      String(s.stroke || '#0284c7'),
+      Number(s.strokeWidth) || 2.5,
+      Number(s.fontSize) || 11,
+      Boolean(s.bold),
+      String(s.dashType || 'solid'),
+      Boolean(s.italic)
+    ]);
+  });
+  shpSh.getRange(1, 1, shpRows.length, 15).setValues(shpRows);
+  if (shpRows.length &gt; 1) {
+    shpSh.getRange(2, 1, shpRows.length - 1, 2).setNumberFormat('@');
+    shpSh.getRange(2, 9, shpRows.length - 1, 1).setNumberFormat('@');
+  }
+}
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" onclick="closeGasScriptModal()">Đóng</button>
+      <button type="button" class="btn btn-primary" onclick="copyGasScriptCode()">📋 Sao chép mã Apps Script</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="roleModal">
+  <div class="modal">
+    <h2>
+      <span>🔐 Phân Quyền Sử Dụng</span>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeRoleModal()">✕</button>
+    </h2>
+    <p class="sub" id="roleCurrentStatus"></p>
+
+    <div id="adminAuthBox">
+      <div class="form-group">
+        <label>Nhập mã PIN Admin để mở thanh công cụ quản lý</label>
+        <input type="password" id="adminPinInput" placeholder="Nhập mã PIN Admin (mặc định: 1234)" onkeydown="if(event.key==='Enter') loginAsAdmin();" />
+      </div>
+      <div id="roleModalMsg" style="color:#dc2626;font-size:12.5px;font-weight:600;margin-bottom:10px;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeRoleModal()">Đóng</button>
+        <button type="button" class="btn btn-primary" onclick="loginAsAdmin()">🔓 Đăng nhập Admin</button>
+      </div>
+    </div>
+
+    <div id="switchToViewerBox" style="margin-top:10px;">
+      <button type="button" id="switchToViewerBtn" class="btn btn-warn" style="width:100%;justify-content:center;display:none;" onclick="switchToViewerRole()">
+        👁️ Chuyển sang chế độ Người xem bình thường (ẩn công cụ)
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <h2>
+      <span>📍 Cập nhật Lô <strong id="modalLotCode" style="color:var(--primary)"></strong></span>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeModal()">✕</button>
+    </h2>
+    <p class="sub">Đứng tại lô và bấm nút lấy GPS tự động, hoặc dán tọa độ từ Google Maps.</p>
+
+    <div class="gps-box">
+      <button type="button" class="btn btn-primary" style="width:100%; justify-content:center; font-size:14px; padding:12px;" onclick="captureCurrentGPS()">
+        📡 LẤY TỌA ĐỘ GPS TỰ ĐỘNG TẠI CHỖ
+      </button>
+      <div class="gps-status" id="gpsStatus">Sẵn sàng bắt tín hiệu vệ tinh GPS từ thiết bị</div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>Tên Lô *</label>
+        <input type="text" id="lotIdInput" placeholder="VD: 73A, 24C..." oninput="document.getElementById('modalLotCode').textContent = this.value.trim() || currentEditId" />
+      </div>
+      <div class="form-group">
+        <label>Mã số lô</label>
+        <input type="text" id="lotCodeInput" placeholder="VD: TL183, 1.03DT.TV..." />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Cụm khu vực</label>
+      <input type="text" id="groupInput" placeholder="VD: Cụm 7x" />
+    </div>
+
+    <div class="form-group">
+      <label>Dán nhanh cặp tọa độ (Vĩ độ, Kinh độ)</label>
+      <input type="text" id="pasteCoords" placeholder="VD: 11.284512, 106.361245" oninput="parsePastedCoords(this.value)" />
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>Vĩ độ (Latitude)</label>
+        <input type="text" id="latInput" placeholder="11.xxxxxx" oninput="updateModalPreview()" />
+      </div>
+      <div class="form-group">
+        <label>Kinh độ (Longitude)</label>
+        <input type="text" id="lngInput" placeholder="106.xxxxxx" oninput="updateModalPreview()" />
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>Năm trồng</label>
+        <input type="text" id="plantYearInput" placeholder="VD: 2012" />
+      </div>
+      <div class="form-group">
+        <label>Diện tích (ha)</label>
+        <input type="text" id="areaInput" placeholder="VD: 4.52" />
+      </div>
+      <div class="form-group">
+        <label>Giống cây</label>
+        <input type="text" id="cloneInput" placeholder="VD: RRIV 106, PB 260..." />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Trạm giao nhận mủ / Tổ phụ trách</label>
+      <input type="text" id="stationInput" placeholder="VD: Trạm 61, Trạm 87a, Tổ 2..." />
+    </div>
+
+    <div class="form-group">
+      <label>Ghi chú thực địa (đường vào, ranh lô...)</label>
+      <input type="text" id="noteInput" placeholder="VD: Ngã ba đường lô 24, cổng trạm..." />
+    </div>
+
+    <div id="modalPreviewLink" style="margin-top:8px;"></div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" style="color:#dc2626;border-color:#fca5a5;" onclick="deleteLotItem()">🗑️ Xóa lô</button>
+      <button type="button" class="btn btn-outline" onclick="clearLotGPS()">Xóa GPS</button>
+      <button type="button" class="btn btn-primary" onclick="saveLotGPS()">💾 Lưu thay đổi</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="addModal">
+  <div class="modal">
+    <h2>
+      <span>➕ Thêm Mã Lô / Trạm Mới</span>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeAddModal()">✕</button>
+    </h2>
+    <p class="sub">Bổ sung mã lô mới vào sơ đồ Đội sản xuất Trần Văn Lưu.</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>Tên Lô *</label>
+        <input type="text" id="newLotName" placeholder="VD: 73A, 24C..." />
+      </div>
+      <div class="form-group">
+        <label>Mã số lô</label>
+        <input type="text" id="newLotCode" placeholder="VD: TL183..." />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Cụm khu vực</label>
+      <input type="text" id="newLotGroup" placeholder="VD: Cụm 2x" value="Bổ sung" />
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>Năm trồng</label>
+        <input type="text" id="newLotPlantYear" placeholder="VD: 2015" />
+      </div>
+      <div class="form-group">
+        <label>Diện tích (ha)</label>
+        <input type="text" id="newLotArea" placeholder="VD: 3.80" />
+      </div>
+      <div class="form-group">
+        <label>Giống cây</label>
+        <input type="text" id="newLotClone" placeholder="VD: RRIV 209" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Ghi chú</label>
+      <input type="text" id="newLotNote" placeholder="Trạm giao nhận mủ..." />
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" onclick="closeAddModal()">Hủy</button>
+      <button type="button" class="btn btn-primary" onclick="confirmAddLot()">Thêm vào sơ đồ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'tvluu_sodo_gps_2026_v4';
+  const EXCEL_LAYOUT_KEY = 'tvluu_excel_diagram_layout_2026_v2';
+  const EXCEL_STYLE_KEY = 'tvluu_excel_diagram_styles_2026_v1';
+  const EXCEL_SHAPES_KEY = 'tvluu_excel_diagram_shapes_2026_v1';
+  const EXCEL_META_KEY = 'tvluu_excel_diagram_meta_2026_v1';
+  const ROLE_STORAGE_KEY = 'tvluu_sodo_user_role_2026_v1';
+  const ADMIN_PASS_KEY = 'tvluu_sodo_admin_pass_2026_v1';
+  const GAS_URL_KEY = 'tvluu_sodo_gps_gas_url_2026';
+  const DEFAULT_ADMIN_PIN = '1234';
+
+  const EXCEL_ROWS = 25;
+  const EXCEL_COLS = 32;
+  const BASE_CELL_W = 34;
+  const BASE_CELL_H = 25;
+
+  const EXCEL_BASE_CELLS = [{"r":0,"c":0,"txt":"ĐỘI SẢN XUẤT TRẦN VĂN LƯU","t":0,"ri":0,"bo":0,"le":0,"thick":0},{"r":3,"c":13,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":3,"c":16,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":4,"c":17,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":4,"c":18,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":4,"c":19,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":4,"c":20,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":4,"c":22,"txt":"B","t":0,"ri":0,"bo":0,"le":0,"thick":0},{"r":5,"c":12,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":5,"c":13,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":5,"c":14,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":5,"c":17,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":5,"c":18,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":5,"c":19,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":6,"c":8,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":9,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":6,"c":10,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":11,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":12,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":6,"c":13,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":14,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":15,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":16,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":17,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":18,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":6,"c":19,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":20,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":21,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":22,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":23,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":24,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":6,"c":25,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":7,"c":12,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":7,"c":13,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":7,"c":14,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":7,"c":21,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":7,"c":24,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":8,"c":7,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":8,"c":12,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":8,"c":13,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":8,"c":14,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":8,"c":15,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":8,"c":21,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":8,"c":24,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":9,"c":5,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":9,"c":7,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":9,"c":8,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":9,"c":12,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":9,"c":13,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":9,"c":14,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":9,"c":15,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":9,"c":16,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":9,"c":17,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":9,"c":21,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":10,"c":7,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":10,"c":8,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":10,"c":12,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":10,"c":13,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":10,"c":14,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":10,"c":15,"txt":"","t":1,"ri":1,"bo":0,"le":0,"thick":0},{"r":10,"c":16,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":10,"c":17,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":10,"c":29,"txt":"0","t":0,"ri":0,"bo":0,"le":0,"thick":0},{"r":11,"c":4,"txt":"","t":0,"ri":1,"bo":1,"le":0,"thick":0},{"r":11,"c":6,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":11,"c":7,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":11,"c":8,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":11,"c":9,"txt":"","t":1,"ri":1,"bo":0,"le":0,"thick":0},{"r":11,"c":10,"txt":"","t":0,"ri":1,"bo":0,"le":0,"thick":0},{"r":11,"c":14,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":11,"c":16,"txt":"","t":1,"ri":1,"bo":0,"le":0,"thick":0},{"r":11,"c":17,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":11,"c":18,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":3,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":6,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":7,"txt":"","t":1,"ri":1,"bo":0,"le":1,"thick":0},{"r":12,"c":8,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":9,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":10,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":13,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":14,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":15,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":16,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":12,"c":17,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":18,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":12,"c":19,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":12,"c":20,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":12,"c":21,"txt":"","t":0,"ri":0,"bo":1,"le":0,"thick":0},{"r":13,"c":2,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":13,"c":3,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":13,"c":6,"txt":"","t":1,"ri":0,"bo":1,"le":0,"thick":0},{"r":13,"c":7,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":13,"c":9,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":13,"c":11,"txt":"51","t":0,"ri":0,"bo":0,"le":0,"thick":0},{"r":13,"c":13,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":13,"c":14,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":13,"c":15,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":13,"c":17,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":13,"c":18,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":13,"c":19,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":14,"c":2,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":14,"c":3,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":14,"c":6,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":14,"c":8,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":14,"c":9,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":14,"c":10,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":14,"c":11,"txt":"51","t":0,"ri":0,"bo":0,"le":0,"thick":0},{"r":14,"c":15,"txt":"","t":1,"ri":0,"bo":0,"le":0,"thick":0},{"r":14,"c":17,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":14,"c":18,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":15,"c":1,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":15,"c":2,"txt":"","t":1,"ri":0,"bo":1,"le":1,"thick":0},{"r":15,"c":3,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":1},{"r":15,"c":4,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":1},{"r":15,"c":5,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":15,"c":6,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":15,"c":7,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":15,"c":8,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":15,"c":9,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":15,"c":10,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":15,"c":11,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":15,"c":17,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":15,"c":18,"txt":"","t":1,"ri":1,"bo":0,"le":0,"thick":0},{"r":15,"c":19,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":15,"c":23,"txt":"Long Hoà","t":0,"ri":0,"bo":0,"le":0,"thick":0},{"r":16,"c":1,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":2,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":3,"txt":"","t":0,"ri":0,"bo":1,"le":1,"thick":0},{"r":16,"c":4,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":5,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":16,"c":6,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":7,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":8,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":9,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":10,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":11,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":12,"txt":"","t":0,"ri":1,"bo":1,"le":1,"thick":0},{"r":16,"c":16,"txt":"72","t":0,"ri":0,"bo":0,"le":0,"thick":0},{"r":16,"c":18,"txt":"","t":1,"ri":1,"bo":1,"le":0,"thick":0},{"r":16,"c":19,"txt":"","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":17,"c":7,"txt":"31D","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":17,"c":8,"txt":"31C","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":17,"c":9,"txt":"40D","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":17,"c":10,"txt":"40C","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":18,"c":7,"txt":"31B","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":18,"c":8,"txt":"31A","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":18,"c":9,"txt":"40B","t":1,"ri":1,"bo":1,"le":1,"thick":0},{"r":18,"c":10,"txt":"40A","t":1,"ri":1,"bo":1,"le":1,"thick":0}];
+
+  const EXCEL_DEFAULT_LOT_CELLS = {
+    "2,15":"59","2,16":"70","2,17":"80","2,18":"78A","2,19":"78B","2,20":"78C",
+    "3,15":"58","3,16":"69","3,17":"79","3,19":"77Bis","3,21":"87E","3,22":"87C","3,23":"95Bis","3,24":"2A",
+    "4,11":"39","4,12":"47","4,15":"57","4,16":"68","4,17":"66D","4,18":"67","4,19":"77","4,20":"77C","4,21":"87","4,22":"87D","4,23":"95D","4,24":"1A",
+    "5,10":"27","5,11":"38","5,12":"46","5,15":"56","5,16":"55","5,17":"66C","5,18":"66A","5,19":"77B","5,20":"77D","5,22":"87B","5,23":"95B","5,24":"99",
+    "6,9":"26","6,10":"36","6,11":"37","6,12":"45","6,14":"54D","6,15":"54C","6,16":"65D","6,17":"65C","6,22":"86C","6,23":"94D","6,24":"98","6,25":"1B","6,26":"4B","6,27":"1C","6,28":"7C",
+    "7,7":"25Bis","7,10":"35Bis","7,14":"54B","7,15":"54A","7,16":"65B","7,17":"65A","7,18":"76B","7,19":"76A","7,20":"86B","7,22":"86A","7,23":"94B","7,25":"97","7,26":"3B","7,27":"2B","7,28":"9C","7,29":"6C",
+    "8,6":"21E","8,8":"25C","8,9":"35D","8,10":"35C","8,11":"44D","8,12":"44C","8,14":"53D","8,15":"53C","8,16":"64D","8,17":"64C","8,18":"75D","8,19":"75C","8,20":"85D","8,25":"6B","8,26":"5B","8,27":"1D","8,28":"4C","8,29":"5C",
+    "9,7":"21D","9,8":"25A","9,9":"35B","9,10":"35A","9,11":"44B","9,12":"44A","9,14":"53B","9,15":"53A","9,16":"64B","9,17":"64A","9,18":"75B","9,19":"75A","9,20":"85B","9,21":"85A","9,23":"93","9,25":"7B","9,26":"8B","9,28":"2D",
+    "10,6":"21K","10,7":"21B","10,8":"21A","10,9":"24C","10,10":"34D","10,11":"34C","10,12":"43D","10,13":"43C","10,16":"63D","10,17":"63C","10,18":"74D","10,19":"74C","10,20":"84D","10,21":"84C","10,23":"92D","10,25":"9B","10,26":"10B",
+    "11,5":"D7","11,7":"20D","11,8":"20C","11,9":"24B","11,10":"24A","11,11":"34B","11,12":"34A","11,13":"43B","11,14":"43A","11,16":"63B","11,17":"63A","11,18":"74B","11,19":"74A","11,20":"84B","11,21":"84A","11,23":"92A",
+    "12,4":"D6","12,6":"20B","12,7":"20A","12,8":"23D","12,9":"23C","12,10":"23B","12,11":"33D","12,12":"33C","12,13":"42D","12,14":"42C","12,15":"52","12,16":"62D","12,17":"62C","12,18":"73D","12,19":"73C","12,20":"83D","12,21":"83C","12,22":"91","12,23":"92B",
+    "13,3":"D5","13,4":"18C","13,6":"19D","13,7":"19C","13,8":"22D","13,9":"22C","13,10":"23A","13,11":"33D","13,12":"33A","13,13":"42B","13,14":"42A","13,15":"51C","13,16":"62B","13,17":"62A","13,18":"73B","13,19":"73A","13,20":"83B","13,21":"83A",
+    "14,2":"D4","14,4":"18B","14,5":"18A","14,6":"19B","14,7":"19A","14,8":"22B","14,9":"22A","14,11":"32D","14,12":"32C","14,13":"41D","14,14":"41C","14,15":"51B","14,16":"61D","14,18":"72D","14,19":"72","14,20":"82D","14,21":"82C","14,22":"90D","14,23":"90C",
+    "15,11":"32B","15,12":"32A","15,13":"41B","15,14":"41A","15,15":"50B","15,16":"50A","15,17":"61","15,18":"72B","15,19":"72A","15,20":"82B","15,21":"82A","15,22":"90B","15,23":"90A",
+    "17,7":"31D","17,8":"31C","17,9":"40D","17,10":"40C",
+    "18,7":"31B","18,8":"31A","18,9":"40B","18,10":"40A"
+  };
+
+  const DEFAULT_LOTS = [{"id":"73A • TL183 (9 ha)","lotName":"73A","lotCode":"TL183","group":"Cụm 7x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2004","area":"9","clone":"RRIV2"},{"id":"73B • TL184 (2.17 ha)","lotName":"73B","lotCode":"TL184","group":"Cụm 7x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2004","area":"2.17","clone":"PB260"},{"id":"73C • TL185 (2.21 ha)","lotName":"73C","lotCode":"TL185","group":"Cụm 7x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2004","area":"2.21","clone":"PB260"},{"id":"73D • TL186 (11.82 ha)","lotName":"73D","lotCode":"TL186","group":"Cụm 7x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2004","area":"11.82","clone":"PB260"},{"id":"72A","lotName":"72A","lotCode":"TL187","group":"Cụm 7x","station":"","lat":"","lng":"","note":"KH tạm giao 2026","updatedAt":"","plantYear":"2004","area":"15.36","clone":"RRIV2"},{"id":"72B","lotName":"72B","lotCode":"TL188","group":"Cụm 7x","station":"","lat":"","lng":"","note":"KH tạm giao 2026","updatedAt":"","plantYear":"2004","area":"8.51","clone":"RRIV2"},{"id":"72C • TL189 (7.59 ha)","lotName":"72C","lotCode":"TL189","group":"Cụm 7x","station":"","lat":"","lng":"","note":"KH tạm giao 2026","updatedAt":"","plantYear":"2004","area":"7.59","clone":"RRIV2"},{"id":"72D • TL190 (14.1 ha)","lotName":"72D","lotCode":"TL190","group":"Cụm 7x","station":"","lat":"","lng":"","note":"KH tạm giao 2026","updatedAt":"","plantYear":"2004","area":"14.1","clone":"RRIV2"},{"id":"61 • TL182 (9.03 ha)","lotName":"61","lotCode":"TL182","group":"Cụm 6x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2004","area":"9.03","clone":"PB260"},{"id":"77Bis","lotName":"77Bis","lotCode":"TL195","group":"Cụm 7x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2005","area":"4.12","clone":"PB260"},{"id":"52","lotName":"52","lotCode":"TL181","group":"Cụm 5x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2006","area":"5.26","clone":"PB260"},{"id":"24C","lotName":"24C","lotCode":"TL238","group":"Cụm 2x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2008","area":"26.29","clone":"PB260"},{"id":"51D • TL276 (3.27 ha)","lotName":"51D","lotCode":"TL276","group":"Cụm 5x","station":"","lat":"","lng":"","note":"KH tạm giao 2026","updatedAt":"","plantYear":"2011","area":"3.27","clone":"RRIV117"},{"id":"51E","lotName":"51E","lotCode":"TL283","group":"Cụm 5x","station":"","lat":"","lng":"","note":"KH tạm giao 2026","updatedAt":"","plantYear":"2011","area":"2.12","clone":"RRIV124"},{"id":"51VN","lotName":"51VN","lotCode":"TL305","group":"Cụm 5x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2012","area":"1.39","clone":"POLY"},{"id":"84D • TL285 (9.91 ha)","lotName":"84D","lotCode":"TL285","group":"Cụm 8x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2012","area":"9.91","clone":"RRIV117"},{"id":"25bis","lotName":"25bis","lotCode":"TL302","group":"Cụm 2x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2013","area":"27.07","clone":"RRIV124"},{"id":"35bis","lotName":"35bis","lotCode":"TL303","group":"Cụm 3x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2013","area":"20.38","clone":"RRIV124"},{"id":"41A","lotName":"41A","lotCode":"TL176","group":"Cụm 4x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2003","area":"23.94","clone":"RRIV4"},{"id":"41B","lotName":"41B","lotCode":"TL177","group":"Cụm 4x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2003","area":"23.23","clone":"RRIV3"},{"id":"41C","lotName":"41C","lotCode":"TL178","group":"Cụm 4x","station":"","lat":"","lng":"","note":"","updatedAt":"","plantYear":"2003","area":"24.24","clone":"RRIV2"}];
+
+  let lots = [];
+  let excelLotMap = {};
+  let excelCellStyles = {};
+  let excelShapes = [];
+  let excelMeta = { updatedAt: '', revision: 0 };
+  let excelEditMode = false;
+  let selectedExcelKey = null;
+  let selectedShapeId = null;
+  let pinnedExcelLotName = null;
+  let activeShapeTool = null;
+  let currentUserRole = 'viewer';
+  let excelZoomScale = 1;
+  let isPulling = false;
+  let isPushing = false;
+  let hasUnsyncedLocalEdits = false;
+  let pendingPushScope = null;
+  let autoSyncTimer = null;
+  let syncErrorBackoffUntil = 0;
+  let interactionState = null;
+  let currentEditId = null;
+  let leafletMap = null;
+  let markersLayer = null;
+  let userCircle = null;
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function jsAttr(str) {
+    return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  }
+
+  function getStoredRole() {
+    const r = localStorage.getItem(ROLE_STORAGE_KEY);
+    return r === 'admin' ? 'admin' : 'viewer';
+  }
+
+  function getAdminPin() {
+    return localStorage.getItem(ADMIN_PASS_KEY) || DEFAULT_ADMIN_PIN;
+  }
+
+  function isAdmin() {
+    return currentUserRole === 'admin';
+  }
+
+  function isFileProtocol() {
+    return window.location && window.location.protocol === 'file:';
+  }
+
+  function showAppMessage(msg, type = 'info') {
+    const toast = document.getElementById('appToast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.className = 'app-toast show ' + type;
+    clearTimeout(window._appToastTimer);
+    window._appToastTimer = setTimeout(() => {
+      toast.className = 'app-toast';
+    }, 3800);
+  }
+
+  function setSyncStatus(text, type = '') {
+    const el = document.getElementById('syncStatus');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'sync-status' + (type ? ' ' + type : '');
+  }
+
+  function getGasUrl() {
+    return (localStorage.getItem(GAS_URL_KEY) || '').trim();
+  }
+
+  function saveGasUrl(val) {
+    if (!isAdmin()) return;
+    const clean = String(val || '').trim();
+    localStorage.setItem(GAS_URL_KEY, clean);
+    syncErrorBackoffUntil = 0;
+    if (clean) {
+      setSyncStatus('Đã lưu URL Web App', 'ok');
+      if (hasUnsyncedLocalEdits) {
+        pushToSheet(true, 'all');
+      } else {
+        pullFromSheet(true);
+      }
+    } else {
+      setSyncStatus('Chưa kết nối', '');
+    }
+  }
+
+  function colIndexToExcelLetter(c) {
+    let col = Number(c) + 1;
+    let letters = '';
+    while (col > 0) {
+      const rem = (col - 1) % 26;
+      letters = String.fromCharCode(65 + rem) + letters;
+      col = Math.floor((col - 1) / 26);
+    }
+    return letters;
+  }
+
+  function excelLetterToColIndex(letters) {
+    const s = String(letters || '').trim().toUpperCase();
+    let col = 0;
+    for (let i = 0; i < s.length; i++) {
+      const code = s.charCodeAt(i);
+      if (code < 65 || code > 90) return -1;
+      col = col * 26 + (code - 64);
+    }
+    return col - 1;
+  }
+
+  function keyToExcelRef(key) {
+    const parts = String(key || '').split(',');
+    if (parts.length !== 2) return String(key || '');
+    const r = Number(parts[0]);
+    const c = Number(parts[1]);
+    if (isNaN(r) || isNaN(c) || r < 0 || c < 0) return String(key || '');
+    return `${colIndexToExcelLetter(c)}${r + 1}`;
+  }
+
+  function parseAnyCellKey(raw) {
+    const s = String(raw || '').replace(/^'/, '').trim();
+    if (!s) return '';
+    const m = s.match(/^([A-Za-z]+)\s*(\d+)$/);
+    if (m) {
+      const c = excelLetterToColIndex(m[1]);
+      const r = Number(m[2]) - 1;
+      if (r >= 0 && r < EXCEL_ROWS && c >= 0 && c < EXCEL_COLS) return `${r},${c}`;
+    }
+    const mRc = s.match(/^(\d+)\s*,\s*(\d+)$/);
+    if (mRc) {
+      const r = Number(mRc[1]);
+      const c = Number(mRc[2]);
+      if (r >= 0 && r < EXCEL_ROWS && c >= 0 && c < EXCEL_COLS) return `${r},${c}`;
+    }
+    return '';
+  }
+
+  function normalizeShapeItem(shp) {
+    if (!shp || typeof shp !== 'object') return null;
+    const baseW = BASE_CELL_W;
+    const baseH = BASE_CELL_H;
+    const x1 = typeof shp.x1 === 'number' ? shp.x1 : (Number(shp.x1) || ((Number(shp.c) || 0) * baseW));
+    const y1 = typeof shp.y1 === 'number' ? shp.y1 : (Number(shp.y1) || ((Number(shp.r) || 0) * baseH));
+    const x2 = typeof shp.x2 === 'number' ? shp.x2 : (Number(shp.x2) || (x1 + Math.max(baseW, (Number(shp.w) || 2) * baseW)));
+    const y2 = typeof shp.y2 === 'number' ? shp.y2 : (Number(shp.y2) || (y1 + Math.max(baseH, (Number(shp.h) || 1) * baseH)));
+    const midX = (x1 + x2) / 2;
+    const midY = (y1 + y2) / 2;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const defaultCurveOffset = shp.type === 'curve' ? Math.min(46, Math.max(18, len * 0.24)) : 0;
+    const cx = (shp.cx !== undefined && shp.cx !== '' && !isNaN(Number(shp.cx))) ? Number(shp.cx) : (midX + nx * defaultCurveOffset);
+    const cy = (shp.cy !== undefined && shp.cy !== '' && !isNaN(Number(shp.cy))) ? Number(shp.cy) : (midY + ny * defaultCurveOffset);
+
+    return {
+      id: shp.id || ('shp_' + Date.now() + '_' + Math.floor(Math.random() * 10000)),
+      type: shp.type || 'rect',
+      x1, y1, x2, y2, cx, cy,
+      text: shp.text || '',
+      stroke: shp.stroke || (shp.type === 'arrow' ? '#dc2626' : shp.type === 'curve' ? '#7c3aed' : '#0284c7'),
+      strokeWidth: Number(shp.strokeWidth) || 2.5,
+      fontSize: Number(shp.fontSize) || 11,
+      bold: shp.bold !== undefined ? Boolean(shp.bold) : true,
+      italic: Boolean(shp.italic),
+      dashType: shp.dashType || 'solid'
+    };
+  }
+
+  function loadLots() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        lots = Array.isArray(parsed) ? parsed : JSON.parse(JSON.stringify(DEFAULT_LOTS));
+      } catch (e) {
+        lots = JSON.parse(JSON.stringify(DEFAULT_LOTS));
+      }
+    } else {
+      lots = JSON.parse(JSON.stringify(DEFAULT_LOTS));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lots));
+    }
+  }
+
+  function loadExcelLotMap() {
+    const saved = localStorage.getItem(EXCEL_LAYOUT_KEY);
+    if (saved !== null) {
+      try {
+        const parsed = JSON.parse(saved);
+        excelLotMap = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+      } catch (e) {
+        excelLotMap = { ...EXCEL_DEFAULT_LOT_CELLS };
+      }
+    } else {
+      excelLotMap = { ...EXCEL_DEFAULT_LOT_CELLS };
+    }
+
+    const savedStyles = localStorage.getItem(EXCEL_STYLE_KEY);
+    if (savedStyles !== null) {
+      try {
+        const parsedSt = JSON.parse(savedStyles);
+        excelCellStyles = (parsedSt && typeof parsedSt === 'object' && !Array.isArray(parsedSt)) ? parsedSt : {};
+      } catch (e) {
+        excelCellStyles = {};
+      }
+    } else {
+      excelCellStyles = {};
+    }
+
+    const savedShapes = localStorage.getItem(EXCEL_SHAPES_KEY);
+    if (savedShapes !== null) {
+      try {
+        const parsedShapes = JSON.parse(savedShapes);
+        excelShapes = Array.isArray(parsedShapes)
+          ? parsedShapes.map(normalizeShapeItem).filter(Boolean)
+          : [];
+      } catch (e) {
+        excelShapes = [];
+      }
+    } else {
+      excelShapes = [];
+    }
+
+    const savedMeta = localStorage.getItem(EXCEL_META_KEY);
+    if (savedMeta !== null) {
+      try {
+        excelMeta = JSON.parse(savedMeta) || { updatedAt: '', revision: 0 };
+      } catch (e) {
+        excelMeta = { updatedAt: '', revision: 0 };
+      }
+    }
+  }
+
+  function touchDiagramMeta() {
+    excelMeta = {
+      updatedAt: new Date().toISOString(),
+      revision: (Number(excelMeta.revision) || 0) + 1
+    };
+    localStorage.setItem(EXCEL_META_KEY, JSON.stringify(excelMeta));
+    updateDiagramSyncBadge();
+  }
+
+  function queuePushToSheet(scope = 'diagram', delayMs = 650) {
+    if (!isAdmin() || !getGasUrl()) return;
+    hasUnsyncedLocalEdits = true;
+    if (pendingPushScope === 'all' || scope === 'all') {
+      pendingPushScope = 'all';
+    } else {
+      pendingPushScope = 'diagram';
+    }
+    clearTimeout(autoSyncTimer);
+    setSyncStatus('Đang chờ đẩy lên Sheet...', 'loading');
+    autoSyncTimer = setTimeout(() => {
+      const runScope = pendingPushScope || scope;
+      pendingPushScope = null;
+      pushToSheet(false, runScope);
+    }, delayMs);
+  }
+
+  const SAMPLE_GPS_COORDS = [];
+
+  function parseCoordinateNumber(raw) {
+    if (raw === undefined || raw === null) return NaN;
+    let s = String(raw).replace(/^'/, '').trim();
+    if (!s) return NaN;
+    const firstDot = s.indexOf('.');
+    if (firstDot !== -1) {
+      s = s.slice(0, firstDot + 1) + s.slice(firstDot + 1).replace(/\./g, '');
+    }
+    s = s.replace(/,/g, '.');
+    return Number(s);
+  }
+
+  function parseValidLatLng(rawLat, rawLng) {
+    const lat = parseCoordinateNumber(rawLat);
+    const lng = parseCoordinateNumber(rawLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    return {
+      lat,
+      lng,
+      latStr: lat.toFixed(6),
+      lngStr: lng.toFixed(6)
+    };
+  }
+
+  function normalizeLotsArray(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList.filter(r => r && (r.id || r.lotName || r.lotCode)).map(item => {
+      const cleanId = String(item.id || item.lotName || item.lotCode).trim();
+      const cleanName = String(item.lotName || cleanId).trim();
+      const parsedGps = parseValidLatLng(item.lat, item.lng);
+      return {
+        ...item,
+        id: cleanId,
+        lotName: cleanName,
+        lat: parsedGps ? parsedGps.latStr : '',
+        lng: parsedGps ? parsedGps.lngStr : ''
+      };
+    });
+  }
+
+  function applySampleGpsIfAny(list) {
+    if (!Array.isArray(SAMPLE_GPS_COORDS) || SAMPLE_GPS_COORDS.length === 0) return list;
+    return list.map(lot => {
+      if (lot.lat && lot.lng) return lot;
+      const hit = SAMPLE_GPS_COORDS.find(s => {
+        const key = String(s.match || s.lotName || s.lotCode || '').trim().toUpperCase();
+        if (!key) return false;
+        return (
+          String(lot.lotName || '').trim().toUpperCase() === key ||
+          String(lot.lotCode || '').trim().toUpperCase() === key ||
+          String(lot.id || '').trim().toUpperCase() === key
+        );
+      });
+      if (!hit) return lot;
+      const g = parseValidLatLng(hit.lat, hit.lng);
+      if (!g) return lot;
+      return {
+        ...lot,
+        lat: g.latStr,
+        lng: g.lngStr,
+        note: lot.note || hit.note || ''
+      };
+    });
+  }
+
+  function refreshMapLabelsIfNeeded(forceFit = false) {
+    const mapPanel = document.getElementById('mapPanel');
+    const isMapVisible = mapPanel && mapPanel.style.display === 'block';
+    if (isMapVisible) {
+      initMapIfNeeded();
+      renderMapMarkers(forceFit);
+      setTimeout(() => {
+        if (leafletMap) leafletMap.invalidateSize();
+      }, 100);
+    } else if (leafletMap && markersLayer) {
+      renderMapMarkers(false);
+    }
+  }
+
+  function saveLots(autoSync = true) {
+    lots = normalizeLotsArray(lots);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(lots));
+    updateStats();
+    populateGroupFilter();
+    refreshMapLabelsIfNeeded(false);
+    if (autoSync && isAdmin() && getGasUrl()) {
+      queuePushToSheet('all', 550);
+    }
+  }
+
+  function saveExcelLotMap(autoSync = true) {
+    localStorage.setItem(EXCEL_LAYOUT_KEY, JSON.stringify(excelLotMap));
+    touchDiagramMeta();
+    if (autoSync) queuePushToSheet('diagram', 650);
+  }
+
+  function saveExcelStyles(autoSync = true) {
+    localStorage.setItem(EXCEL_STYLE_KEY, JSON.stringify(excelCellStyles));
+    touchDiagramMeta();
+    if (autoSync) queuePushToSheet('diagram', 650);
+  }
+
+  function saveExcelShapes(autoSync = true) {
+    localStorage.setItem(EXCEL_SHAPES_KEY, JSON.stringify(excelShapes));
+    touchDiagramMeta();
+    if (autoSync) queuePushToSheet('diagram', 650);
+  }
+
+  function buildFullDiagramSnapshot() {
+    const cleanCells = {};
+    Object.entries(excelLotMap || {}).forEach(([k, v]) => {
+      const normK = parseAnyCellKey(k);
+      const val = String(v || '').trim();
+      if (normK && val) cleanCells[normK] = val;
+    });
+    return {
+      version: 6,
+      gridConfig: {
+        rows: EXCEL_ROWS,
+        cols: EXCEL_COLS,
+        baseCellW: BASE_CELL_W,
+        baseCellH: BASE_CELL_H
+      },
+      cells: cleanCells,
+      styles: JSON.parse(JSON.stringify(excelCellStyles || {})),
+      shapes: (excelShapes || []).map(normalizeShapeItem).filter(Boolean),
+      meta: {
+        updatedAt: excelMeta.updatedAt || new Date().toISOString(),
+        revision: Number(excelMeta.revision) || 1,
+        cellCount: Object.keys(cleanCells).length,
+        styleCount: Object.keys(excelCellStyles || {}).length,
+        shapeCount: (excelShapes || []).length
+      }
+    };
+  }
+
+  function applyRemoteDiagramPayload(remoteDiagram) {
+    if (!remoteDiagram || typeof remoteDiagram !== 'object') return false;
+    let changed = false;
+
+    if (remoteDiagram.cells && typeof remoteDiagram.cells === 'object' && !Array.isArray(remoteDiagram.cells)) {
+      const normalizedCells = {};
+      Object.entries(remoteDiagram.cells).forEach(([k, v]) => {
+        const normKey = parseAnyCellKey(k);
+        const val = String(v || '').trim();
+        if (normKey && val) normalizedCells[normKey] = val;
+      });
+      excelLotMap = normalizedCells;
+      localStorage.setItem(EXCEL_LAYOUT_KEY, JSON.stringify(excelLotMap));
+      changed = true;
+    }
+
+    if (remoteDiagram.styles && typeof remoteDiagram.styles === 'object' && !Array.isArray(remoteDiagram.styles)) {
+      const normalizedStyles = {};
+      Object.entries(remoteDiagram.styles).forEach(([k, st]) => {
+        const normKey = parseAnyCellKey(k);
+        if (normKey && st && typeof st === 'object') {
+          normalizedStyles[normKey] = JSON.parse(JSON.stringify(st));
+        }
+      });
+      excelCellStyles = normalizedStyles;
+      localStorage.setItem(EXCEL_STYLE_KEY, JSON.stringify(excelCellStyles));
+      changed = true;
+    }
+
+    if (Array.isArray(remoteDiagram.shapes)) {
+      excelShapes = remoteDiagram.shapes.map(normalizeShapeItem).filter(Boolean);
+      localStorage.setItem(EXCEL_SHAPES_KEY, JSON.stringify(excelShapes));
+      changed = true;
+    }
+
+    if (remoteDiagram.meta && typeof remoteDiagram.meta === 'object') {
+      excelMeta = {
+        updatedAt: remoteDiagram.meta.updatedAt || new Date().toISOString(),
+        revision: Number(remoteDiagram.meta.revision) || (Number(excelMeta.revision) + 1)
+      };
+      localStorage.setItem(EXCEL_META_KEY, JSON.stringify(excelMeta));
+    }
+
+    return changed;
+  }
+
+  function formatSyncError(err) {
+    const raw = (err && err.message) ? err.message : String(err || 'Lỗi kết nối');
+    if (isFileProtocol()) {
+      return 'Đang mở file:// (origin null) bị chặn CORS — hãy chạy qua local server/host hoặc dùng Xuất/Nhập JSON.';
+    }
+    return raw;
+  }
+
+  async function pullFromSheet(showAlert = false) {
+    const url = getGasUrl();
+    if (!url) {
+      if (showAlert) showAppMessage('Chưa cấu hình URL Google Apps Script.', 'err');
+      return;
+    }
+    if (!showAlert && (hasUnsyncedLocalEdits || pendingPushScope || isPushing || Date.now() < syncErrorBackoffUntil)) {
+      return;
+    }
+    if (isPulling) return;
+    isPulling = true;
+    setSyncStatus('Đang tải 100% dữ liệu từ Sheet...', 'loading');
+    try {
+      const fetchUrl = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+      const res = await fetch(fetchUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && data.status === 'error') {
+        throw new Error(data.message || 'Lỗi phản hồi từ Apps Script');
+      }
+
+      const remoteLots = Array.isArray(data)
+        ? data
+        : (Array.isArray(data.lots) ? data.lots : (Array.isArray(data.data) ? data.data : null));
+
+      if (Array.isArray(remoteLots)) {
+        lots = normalizeLotsArray(remoteLots);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lots));
+        refreshMapLabelsIfNeeded(false);
+      }
+
+      let diagramSynced = false;
+      if (data && data.diagram && typeof data.diagram === 'object') {
+        diagramSynced = applyRemoteDiagramPayload(data.diagram);
+      }
+
+      syncErrorBackoffUntil = 0;
+      hasUnsyncedLocalEdits = false;
+      updateStats();
+      populateGroupFilter();
+      renderLots();
+      if (document.getElementById('excelPanel').style.display === 'block') {
+        renderExcelDiagram();
+      } else {
+        updateDiagramSyncBadge();
+      }
+
+      const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      const msg = diagramSynced
+        ? `✓ Đã tải ${lots.length} lô & 100% Sơ đồ (${Object.keys(excelLotMap).length} ô, ${excelShapes.length} hình vẽ) lúc ${nowStr}`
+        : `✓ Đã tải ${lots.length} lô lúc ${nowStr}`;
+      setSyncStatus(msg, 'ok');
+      if (showAlert) showAppMessage(msg, 'ok');
+    } catch (err) {
+      syncErrorBackoffUntil = Date.now() + 90000;
+      const errText = formatSyncError(err);
+      setSyncStatus('Lỗi tải Sheet (đã lưu máy)', 'err');
+      if (showAlert) showAppMessage(errText, 'err');
+    } finally {
+      isPulling = false;
+      if (pendingPushScope && isAdmin()) {
+        const nextScope = pendingPushScope;
+        pendingPushScope = null;
+        pushToSheet(false, nextScope);
+      }
+    }
+  }
+
+  async function pushToSheet(showAlert = false, scope = 'all') {
+    if (!isAdmin()) {
+      if (showAlert) showAppMessage('Chỉ tài khoản Admin mới có quyền đẩy dữ liệu lên Google Sheet.', 'err');
+      return;
+    }
+    const url = getGasUrl();
+    if (!url) {
+      if (showAlert) showAppMessage('Vui lòng dán URL Web App Google Apps Script trước.', 'err');
+      return;
+    }
+    if (isPushing) {
+      pendingPushScope = (pendingPushScope === 'all' || scope === 'all') ? 'all' : 'diagram';
+      return;
+    }
+    clearTimeout(autoSyncTimer);
+    isPushing = true;
+    hasUnsyncedLocalEdits = true;
+    setSyncStatus('Đang đẩy 100% sơ đồ & lô lên Sheet...', 'loading');
+
+    const diagramPayload = buildFullDiagramSnapshot();
+    diagramPayload.shapes = (diagramPayload.shapes || []).map(s => ({
+      ...s,
+      x1: Math.round((Number(s.x1) || 0) * 10) / 10,
+      y1: Math.round((Number(s.y1) || 0) * 10) / 10,
+      x2: Math.round((Number(s.x2) || 0) * 10) / 10,
+      y2: Math.round((Number(s.y2) || 0) * 10) / 10,
+      ...(s.cx !== undefined && s.cx !== '' ? { cx: Math.round(Number(s.cx) * 10) / 10 } : {}),
+      ...(s.cy !== undefined && s.cy !== '' ? { cy: Math.round(Number(s.cy) * 10) / 10 } : {})
+    }));
+
+    const bodyPayload = {
+      action: 'sync',
+      scope: scope,
+      lots: scope === 'diagram' ? null : lots,
+      data: scope === 'diagram' ? null : lots,
+      diagram: diagramPayload
+    };
+    const serializedBody = JSON.stringify(bodyPayload);
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: serializedBody
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const respJson = await res.json();
+      if (respJson && respJson.status === 'error') {
+        throw new Error(respJson.message || 'Lỗi từ Apps Script');
+      }
+
+      if (Array.isArray(respJson.lots)) {
+        lots = normalizeLotsArray(respJson.lots);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lots));
+        updateStats();
+        populateGroupFilter();
+        renderLots();
+        refreshMapLabelsIfNeeded(false);
+        if (document.getElementById('excelPanel') && document.getElementById('excelPanel').style.display === 'block') {
+          renderExcelDiagram();
+        }
+      }
+
+      syncErrorBackoffUntil = 0;
+      hasUnsyncedLocalEdits = false;
+      const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      const summary = `✓ Đã đồng bộ 100% (${lots.length} lô, ${Object.keys(diagramPayload.cells).length} ô sơ đồ, ${diagramPayload.shapes.length} hình vẽ) lúc ${nowStr}`;
+      setSyncStatus(summary, 'ok');
+      if (showAlert) showAppMessage(summary, 'ok');
+    } catch (err) {
+      if (isFileProtocol()) {
+        try {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: serializedBody
+          });
+          syncErrorBackoffUntil = 0;
+          hasUnsyncedLocalEdits = false;
+          const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+          const summary = `✓ Đã gửi gói dữ liệu (${Object.keys(diagramPayload.cells).length} ô, ${diagramPayload.shapes.length} hình vẽ) lên Sheet lúc ${nowStr}`;
+          setSyncStatus(summary, 'ok');
+          if (showAlert) showAppMessage(summary, 'ok');
+          return;
+        } catch (fallbackErr) {}
+      }
+      syncErrorBackoffUntil = Date.now() + 90000;
+      const errText = formatSyncError(err);
+      setSyncStatus('Lỗi gửi Sheet (đã lưu tạm máy)', 'err');
+      if (showAlert) showAppMessage(errText, 'err');
+    } finally {
+      isPushing = false;
+      if (pendingPushScope) {
+        const nextScope = pendingPushScope;
+        pendingPushScope = null;
+        pushToSheet(false, nextScope);
+      }
+    }
+  }
+
+  function applyRolePermissions() {
+    currentUserRole = getStoredRole();
+    const admin = isAdmin();
+    document.body.classList.toggle('role-admin', admin);
+    document.body.classList.toggle('role-viewer', !admin);
+
+    const badge = document.getElementById('roleBadgeBtn');
+    if (badge) {
+      if (admin) {
+        badge.textContent = '🛡️ Chế độ: ADMIN (Bấm để về Người xem)';
+        badge.className = 'role-pill is-admin';
+      } else {
+        badge.textContent = '👁️ Chế độ: Người xem (Bấm đăng nhập Admin)';
+        badge.className = 'role-pill is-viewer';
+      }
+    }
+
+    document.querySelectorAll('.admin-only').forEach(el => {
+      const displayType = el.dataset.adminDisplay || '';
+      el.style.display = admin ? displayType : 'none';
+    });
+
+    if (!admin) {
+      excelEditMode = false;
+      activeShapeTool = null;
+      selectedShapeId = null;
+      interactionState = null;
+      const editBar = document.getElementById('excelEditBar');
+      if (editBar) editBar.style.display = 'none';
+      const toggleBtn = document.getElementById('toggleEditLayoutBtn');
+      if (toggleBtn) {
+        toggleBtn.classList.remove('btn-warn');
+        toggleBtn.classList.add('btn-outline');
+        toggleBtn.textContent = '🛠️ Chế độ chỉnh tên ô';
+      }
+    }
+
+    renderLots();
+    if (document.getElementById('excelPanel') && document.getElementById('excelPanel').style.display === 'block') {
+      renderExcelDiagram();
+    }
+  }
+
+  function openRoleModal() {
+    const admin = isAdmin();
+    const modal = document.getElementById('roleModal');
+    const pinInput = document.getElementById('adminPinInput');
+    const errEl = document.getElementById('roleModalMsg');
+    if (errEl) errEl.textContent = '';
+    if (pinInput) pinInput.value = '';
+
+    document.getElementById('roleCurrentStatus').innerHTML = admin
+      ? 'Đang hoạt động với quyền <strong>ADMIN</strong> — hiển thị đầy đủ thanh công cụ quản lý, đồng bộ 2 chiều 100% sơ đồ &amp; danh sách lô với Google Sheet.'
+      : 'Đang hoạt động với quyền <strong>NGƯỜI XEM BÌNH THƯỜNG</strong> — tự động tải sơ đồ mới nhất từ Google Sheet, chỉ xem sơ đồ, tra cứu lô và dẫn đường GPS.';
+
+    document.getElementById('switchToViewerBtn').style.display = admin ? 'inline-flex' : 'none';
+    document.getElementById('adminAuthBox').style.display = admin ? 'none' : 'block';
+    modal.classList.add('open');
+    if (!admin && pinInput) setTimeout(() => pinInput.focus(), 50);
+  }
+
+  function closeRoleModal() { document.getElementById('roleModal').classList.remove('open'); }
+
+  function loginAsAdmin() {
+    const pinInput = document.getElementById('adminPinInput');
+    const errEl = document.getElementById('roleModalMsg');
+    const entered = (pinInput ? pinInput.value : '').trim();
+    if (entered === getAdminPin()) {
+      localStorage.setItem(ROLE_STORAGE_KEY, 'admin');
+      applyRolePermissions();
+      closeRoleModal();
+      showAppMessage('Đã đăng nhập quyền ADMIN.', 'ok');
+    } else if (errEl) {
+      errEl.textContent = '❌ Mã PIN Admin không đúng! (Mặc định: 1234)';
+    }
+  }
+
+  function switchToViewerRole() {
+    localStorage.setItem(ROLE_STORAGE_KEY, 'viewer');
+    applyRolePermissions();
+    closeRoleModal();
+    showAppMessage('Đã chuyển sang chế độ Người xem.', 'info');
+  }
+
+  function changeAdminPin() {
+    if (!isAdmin()) return;
+    const current = prompt('Nhập mã PIN Admin hiện tại:');
+    if (current === null) return;
+    if (current.trim() !== getAdminPin()) {
+      showAppMessage('Mã PIN hiện tại không đúng!', 'err');
+      return;
+    }
+    const nextPin = prompt('Nhập mã PIN Admin mới (tối thiểu 4 ký tự):');
+    if (!nextPin || nextPin.trim().length < 4) {
+      showAppMessage('Mã PIN mới phải có ít nhất 4 ký tự.', 'err');
+      return;
+    }
+    localStorage.setItem(ADMIN_PASS_KEY, nextPin.trim());
+    showAppMessage('Đã cập nhật mã PIN Admin thành công!', 'ok');
+  }
+
+  function openGasScriptModal() { if (isAdmin()) document.getElementById('gasScriptModal').classList.add('open'); }
+  function closeGasScriptModal() { document.getElementById('gasScriptModal').classList.remove('open'); }
+
+  function copyGasScriptCode() {
+    const code = document.getElementById('gasScriptCodeBlock').textContent;
+    navigator.clipboard.writeText(code).then(() => {
+      showAppMessage('Đã sao chép mã Google Apps Script!', 'ok');
+    }).catch(() => {
+      showAppMessage('Không thể tự động sao chép, vui lòng bôi đen và copy thủ công.', 'err');
+    });
+  }
+
+  function findMatchingLotsByName(rawName) {
+    if (!rawName) return [];
+    const target = String(rawName).trim().toUpperCase();
+    if (!target) return [];
+    return lots.filter(l => {
+      const ln = (l.lotName || '').trim().toUpperCase();
+      const lid = (l.id || '').trim().toUpperCase();
+      return ln === target || lid === target;
+    });
+  }
+
+  function pinExcelLot(lotName, key = null) {
+    const clean = (lotName || '').trim();
+    if (!clean) return;
+    pinnedExcelLotName = clean;
+    if (key) selectedExcelKey = key;
+    renderExcelDiagram();
+    renderInspectorForLotName(clean);
+  }
+
+  function unpinExcelLot() {
+    pinnedExcelLotName = null;
+    selectedExcelKey = null;
+    renderExcelDiagram();
+    const body = document.getElementById('inspectorBody');
+    const countBadge = document.getElementById('inspectorMatchCount');
+    if (countBadge) { countBadge.textContent = '0 lô'; countBadge.className = 'badge badge-no'; }
+    if (body) body.innerHTML = 'Đã bỏ ghim lô. Bạn có thể trỏ chuột để xem nhanh hoặc <strong>nhấp vào một ô lô</strong> để cố định thông tin và dẫn đường.';
+  }
+
+  function deleteExcelCellName(key, skipConfirm = false) {
+    if (!isAdmin()) {
+      showAppMessage('Chỉ tài khoản Admin mới có quyền xóa tên ô trên sơ đồ.', 'err');
+      return;
+    }
+    if (!key) return;
+    const currentName = (excelLotMap[key] || '').trim();
+    if (!currentName) return;
+    if (!skipConfirm && !confirm(`Xóa tên lô "${currentName}" tại ô (${key}) trên sơ đồ?\n(Dữ liệu lô trong Danh sách Sơ đồ Lô vẫn được giữ nguyên)`)) return;
+    delete excelLotMap[key];
+    saveExcelLotMap(true);
+    if (selectedExcelKey === key) selectedExcelKey = null;
+    if (pinnedExcelLotName && pinnedExcelLotName.trim().toUpperCase() === currentName.toUpperCase()) pinnedExcelLotName = null;
+    onExcelCellLeave();
+    renderExcelDiagram();
+    const body = document.getElementById('inspectorBody');
+    const countBadge = document.getElementById('inspectorMatchCount');
+    if (countBadge) { countBadge.textContent = '0 lô'; countBadge.className = 'badge badge-no'; }
+    if (body) body.innerHTML = `Đã xóa tên lô <strong>${escapeHtml(currentName)}</strong> khỏi ô (${key}) trên sơ đồ.`;
+  }
+
+  function resetExcelLayout() {
+    if (!isAdmin()) return;
+    if (!confirm('Khôi phục tên, định dạng chữ/màu và hình vẽ (đường thẳng, đường cong, shapes) trên sơ đồ về mặc định ban đầu?')) return;
+    excelLotMap = { ...EXCEL_DEFAULT_LOT_CELLS };
+    excelCellStyles = {};
+    excelShapes = [];
+    selectedExcelKey = null;
+    selectedShapeId = null;
+    activeShapeTool = null;
+    saveExcelLotMap(false);
+    saveExcelStyles(false);
+    saveExcelShapes(false);
+    if (getGasUrl()) queuePushToSheet('diagram', 100);
+    updateShapeToolButtons();
+    renderExcelDiagram();
+    showAppMessage('Đã khôi phục sơ đồ Excel về mặc định.', 'ok');
+  }
+
+  function exportExcelLayoutJSON() {
+    if (!isAdmin()) return;
+    const payload = buildFullDiagramSnapshot();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'TVLuu_SoDo_DayDu_2026.json';
+    a.click();
+  }
+
+  function importExcelLayoutJSON(event) {
+    if (!isAdmin()) return;
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const srcDiagram = (parsed.diagram && typeof parsed.diagram === 'object') ? parsed.diagram : parsed;
+          if (applyRemoteDiagramPayload(srcDiagram)) {
+            touchDiagramMeta();
+            if (getGasUrl()) queuePushToSheet('diagram', 100);
+            renderExcelDiagram();
+            showAppMessage('Đã nạp cấu hình sơ đồ Excel 100% thành công!', 'ok');
+          } else {
+            excelLotMap = parsed;
+            saveExcelLotMap(true);
+            renderExcelDiagram();
+            showAppMessage('Đã nạp danh sách ô sơ đồ thành công!', 'ok');
+          }
+        } else {
+          showAppMessage('File JSON vị trí sơ đồ không hợp lệ.', 'err');
+        }
+      } catch (err) {
+        showAppMessage('Lỗi đọc file cấu hình vị trí: ' + err.message, 'err');
+      }
+      event.target.value = '';
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  function toggleExcelLayoutEdit() {
+    if (!isAdmin()) return;
+    excelEditMode = !excelEditMode;
+    if (excelEditMode) { activeShapeTool = null; updateShapeToolButtons(); }
+    const btn = document.getElementById('toggleEditLayoutBtn');
+    const bar = document.getElementById('excelEditBar');
+    if (excelEditMode) {
+      btn.classList.remove('btn-outline'); btn.classList.add('btn-warn');
+      btn.textContent = '✅ Xong chỉnh tên ô'; bar.style.display = 'block';
+    } else {
+      btn.classList.remove('btn-warn'); btn.classList.add('btn-outline');
+      btn.textContent = '🛠️ Chế độ chỉnh tên ô'; bar.style.display = 'none';
+    }
+    renderExcelDiagram();
+  }
+
+  function ensureCellStyle(key) {
+    if (!excelCellStyles[key]) {
+      excelCellStyles[key] = { bold: false, italic: false, underline: false, fontSize: 10, color: '', bg: '', align: 'center' };
+    }
+    return excelCellStyles[key];
+  }
+
+  function syncToolbarToSelectedCell() {
+    if (!isAdmin()) return;
+    const selShape = excelShapes.find(s => s.id === selectedShapeId);
+    const sizeSel = document.getElementById('excelFontSizeSelect');
+    const colorInp = document.getElementById('excelTextColorInput');
+    const bgInp = document.getElementById('excelBgColorInput');
+    const boldBtn = document.getElementById('excelBoldBtn');
+    const italicBtn = document.getElementById('excelItalicBtn');
+    const underlineBtn = document.getElementById('excelUnderlineBtn');
+    const selLabel = document.getElementById('excelSelectedCellLabel');
+
+    if (selShape) {
+      if (selLabel) selLabel.textContent = `Shape: ${selShape.type.toUpperCase()}`;
+      if (sizeSel) sizeSel.value = String(selShape.fontSize || 11);
+      if (colorInp && selShape.stroke) colorInp.value = selShape.stroke;
+      if (boldBtn) boldBtn.classList.toggle('active-fmt', Boolean(selShape.bold));
+      if (italicBtn) italicBtn.classList.toggle('active-fmt', Boolean(selShape.italic));
+      if (underlineBtn) underlineBtn.classList.remove('active-fmt');
+      return;
+    }
+
+    const st = selectedExcelKey ? (excelCellStyles[selectedExcelKey] || {}) : {};
+    if (selLabel) selLabel.textContent = selectedExcelKey ? `Ô đang chọn: ${keyToExcelRef(selectedExcelKey)}` : 'Chưa chọn ô / Shape';
+    if (sizeSel) sizeSel.value = String(st.fontSize || 10);
+    if (colorInp && st.color) colorInp.value = st.color;
+    if (bgInp && st.bg) bgInp.value = st.bg;
+    if (boldBtn) boldBtn.classList.toggle('active-fmt', Boolean(st.bold));
+    if (italicBtn) italicBtn.classList.toggle('active-fmt', Boolean(st.italic));
+    if (underlineBtn) underlineBtn.classList.toggle('active-fmt', Boolean(st.underline));
+  }
+
+  function toggleExcelFormat(prop) {
+    if (!isAdmin()) return;
+    const selShape = excelShapes.find(s => s.id === selectedShapeId);
+    if (selShape && (prop === 'bold' || prop === 'italic')) {
+      selShape[prop] = !selShape[prop];
+      saveExcelShapes(true);
+      renderExcelShapesOverlay();
+      syncToolbarToSelectedCell();
+      return;
+    }
+    if (!selectedExcelKey) { showAppMessage('Vui lòng chọn một ô hoặc Shape trên sơ đồ trước khi định dạng!', 'err'); return; }
+    const st = ensureCellStyle(selectedExcelKey);
+    st[prop] = !st[prop];
+    saveExcelStyles(true);
+    renderExcelDiagram();
+    syncToolbarToSelectedCell();
+  }
+
+  function applyExcelFontSize(val) {
+    if (!isAdmin()) return;
+    const size = Number(val) || 10;
+    const selShape = excelShapes.find(s => s.id === selectedShapeId);
+    if (selShape) { selShape.fontSize = size; saveExcelShapes(true); renderExcelShapesOverlay(); return; }
+    if (!selectedExcelKey) return;
+    const st = ensureCellStyle(selectedExcelKey);
+    st.fontSize = size;
+    saveExcelStyles(true);
+    renderExcelDiagram();
+  }
+
+  function applyExcelTextColor(val) {
+    if (!isAdmin()) return;
+    const selShape = excelShapes.find(s => s.id === selectedShapeId);
+    if (selShape) { selShape.stroke = val; saveExcelShapes(true); renderExcelShapesOverlay(); return; }
+    if (!selectedExcelKey) { showAppMessage('Vui lòng chọn một ô hoặc Shape trên sơ đồ trước khi đổi màu.', 'err'); return; }
+    const st = ensureCellStyle(selectedExcelKey);
+    st.color = val;
+    saveExcelStyles(true);
+    renderExcelDiagram();
+  }
+
+  function applyExcelBgColor(val) {
+    if (!isAdmin()) return;
+    if (!selectedExcelKey) { showAppMessage('Vui lòng chọn một ô trên sơ đồ trước khi đổi màu nền ô.', 'err'); return; }
+    const st = ensureCellStyle(selectedExcelKey);
+    st.bg = val;
+    saveExcelStyles(true);
+    renderExcelDiagram();
+  }
+
+  function applyExcelAlign(align) {
+    if (!isAdmin()) return;
+    if (!selectedExcelKey) { showAppMessage('Vui lòng chọn một ô trên sơ đồ trước khi canh lề.', 'err'); return; }
+    const st = ensureCellStyle(selectedExcelKey);
+    st.align = align;
+    saveExcelStyles(true);
+    renderExcelDiagram();
+  }
+
+  function applyExcelCellBorder(side) {
+    if (!isAdmin()) return;
+    if (!selectedExcelKey) { showAppMessage('Vui lòng chọn một ô trên sơ đồ trước khi chỉnh viền ô.', 'err'); return; }
+    const st = ensureCellStyle(selectedExcelKey);
+    const color = (document.getElementById('excelBorderColorInput') && document.getElementById('excelBorderColorInput').value) || '#0f172a';
+    const width = Number((document.getElementById('excelBorderWidthSelect') && document.getElementById('excelBorderWidthSelect').value) || 2.2);
+    if (!st.borders || typeof st.borders !== 'object') st.borders = {};
+    if (side === 'none') {
+      delete st.borders;
+    } else if (side === 'all') {
+      st.borders = { top: { color, width }, right: { color, width }, bottom: { color, width }, left: { color, width } };
+    } else {
+      if (st.borders[side]) delete st.borders[side];
+      else st.borders[side] = { color, width };
+      if (Object.keys(st.borders).length === 0) delete st.borders;
+    }
+    saveExcelStyles(true);
+    renderExcelDiagram();
+  }
+
+  function applyExcelBorderStyle() {
+    if (!isAdmin() || !selectedExcelKey) return;
+    const st = excelCellStyles[selectedExcelKey];
+    if (!st || !st.borders || typeof st.borders !== 'object') return;
+    const color = (document.getElementById('excelBorderColorInput') && document.getElementById('excelBorderColorInput').value) || '#0f172a';
+    const width = Number((document.getElementById('excelBorderWidthSelect') && document.getElementById('excelBorderWidthSelect').value) || 2.2);
+    Object.keys(st.borders).forEach(k => { st.borders[k] = { color, width }; });
+    saveExcelStyles(true);
+    renderExcelDiagram();
+  }
+
+  function applyShapeStrokeConfig() {
+    if (!isAdmin()) return;
+    const selShape = excelShapes.find(s => s.id === selectedShapeId);
+    if (!selShape) return;
+    const wEl = document.getElementById('shapeStrokeWidthSelect');
+    const dEl = document.getElementById('shapeLineDashSelect');
+    if (wEl) selShape.strokeWidth = Number(wEl.value) || 2.5;
+    if (dEl) selShape.dashType = dEl.value || 'solid';
+    saveExcelShapes(true);
+    renderExcelShapesOverlay();
+  }
+
+  function clearExcelCellFormat() {
+    if (!isAdmin()) return;
+    if (!selectedExcelKey) return;
+    delete excelCellStyles[selectedExcelKey];
+    saveExcelStyles(true);
+    renderExcelDiagram();
+    syncToolbarToSelectedCell();
+  }
+
+  function setShapeTool(tool) {
+    if (!isAdmin()) return;
+    activeShapeTool = (activeShapeTool === tool) ? null : tool;
+    if (activeShapeTool && excelEditMode) toggleExcelLayoutEdit();
+    updateShapeToolButtons();
+  }
+
+  function updateShapeToolButtons() {
+    const tools = ['line', 'curve', 'arrow', 'rect', 'ellipse', 'label'];
+    tools.forEach(t => {
+      const cap = t.charAt(0).toUpperCase() + t.slice(1);
+      const btn = document.getElementById(`shapeTool${cap}Btn`);
+      if (btn) btn.classList.toggle('active-fmt', activeShapeTool === t);
+    });
+    const hint = document.getElementById('shapeActiveHint');
+    const wrap = document.getElementById('excelCanvasWrap');
+    if (wrap) wrap.classList.toggle('is-drawing-mode', Boolean(activeShapeTool));
+    if (hint) {
+      if (activeShapeTool) {
+        const names = { line: 'Đường thẳng', curve: 'Đường cong (kéo để vẽ, kéo điểm tím giữa để uốn cong)', arrow: 'Mũi tên', rect: 'Hình chữ nhật', ellipse: 'Hình tròn', label: 'Khung chữ' };
+        hint.style.display = 'inline-block';
+        hint.textContent = `Đang vẽ: ${names[activeShapeTool] || activeShapeTool} — Kéo chuột trên sơ đồ (ESC để hủy)`;
+      } else {
+        hint.style.display = 'none';
+        hint.textContent = '';
+      }
+    }
+  }
+
+  function deleteSelectedShape() {
+    if (!isAdmin()) return;
+    if (!selectedShapeId) { showAppMessage('Vui lòng chọn một Shape trên sơ đồ trước khi xóa.', 'err'); return; }
+    excelShapes = excelShapes.filter(s => s.id !== selectedShapeId);
+    selectedShapeId = null;
+    saveExcelShapes(true);
+    renderExcelShapesOverlay();
+    syncToolbarToSelectedCell();
+  }
+
+  function getCanvasCoordsFromEvent(e) {
+    const wrap = document.getElementById('excelCanvasWrap');
+    const rect = wrap.getBoundingClientRect();
+    const scale = excelZoomScale || 1;
+    const x = Math.max(0, Math.min(EXCEL_COLS * BASE_CELL_W, (e.clientX - rect.left) / scale));
+    const y = Math.max(0, Math.min(EXCEL_ROWS * BASE_CELL_H, (e.clientY - rect.top) / scale));
+    return { x, y };
+  }
+
+  function onCanvasPointerDown(e) {
+    if (!isAdmin()) return;
+    if (e.target && e.target.classList && e.target.classList.contains('cell-inline-input')) return;
+    if (e.target && e.target.classList && e.target.classList.contains('shape-handle')) return;
+    const pt = getCanvasCoordsFromEvent(e);
+
+    if (activeShapeTool) {
+      e.preventDefault();
+      e.stopPropagation();
+      const tool = activeShapeTool;
+      const defaultStroke = (document.getElementById('excelTextColorInput') && document.getElementById('excelTextColorInput').value)
+        || (tool === 'arrow' ? '#dc2626' : tool === 'curve' ? '#7c3aed' : '#0284c7');
+      const strokeWidth = Number((document.getElementById('shapeStrokeWidthSelect') && document.getElementById('shapeStrokeWidthSelect').value) || 2.5);
+      const dashType = (document.getElementById('shapeLineDashSelect') && document.getElementById('shapeLineDashSelect').value) || 'solid';
+      const fontSize = Number((document.getElementById('excelFontSizeSelect') && document.getElementById('excelFontSizeSelect').value) || 11);
+
+      const newShape = normalizeShapeItem({
+        id: 'shp_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        type: tool,
+        x1: pt.x, y1: pt.y, x2: pt.x + 2, y2: pt.y + 2,
+        text: tool === 'label' ? 'Ghi chú' : '',
+        stroke: defaultStroke,
+        strokeWidth,
+        dashType,
+        fontSize,
+        bold: true
+      });
+      excelShapes.push(newShape);
+      selectedShapeId = newShape.id;
+      selectedExcelKey = null;
+      interactionState = { mode: 'create', shapeId: newShape.id, startX: pt.x, startY: pt.y };
+      renderExcelShapesOverlay();
+      syncToolbarToSelectedCell();
+      return;
+    }
+
+    const shapeEl = e.target && e.target.closest ? e.target.closest('[data-shape-id]') : null;
+    if (shapeEl) {
+      const sid = shapeEl.getAttribute('data-shape-id');
+      const shp = excelShapes.find(s => s.id === sid);
+      if (shp) {
+        e.preventDefault();
+        selectedShapeId = sid;
+        selectedExcelKey = null;
+        interactionState = { mode: 'move', shapeId: sid, startX: pt.x, startY: pt.y, orig: { ...shp } };
+        renderExcelShapesOverlay();
+        syncToolbarToSelectedCell();
+      }
+    }
+  }
+
+  function startShapeHandleDrag(e, shapeId, handleType) {
+    if (!isAdmin()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const shp = excelShapes.find(s => s.id === shapeId);
+    if (!shp) return;
+    const pt = getCanvasCoordsFromEvent(e);
+    selectedShapeId = shapeId;
+    selectedExcelKey = null;
+    interactionState = { mode: 'handle', handleType, shapeId, startX: pt.x, startY: pt.y, orig: { ...shp } };
+    syncToolbarToSelectedCell();
+  }
+
+  window.addEventListener('mousemove', function(e) {
+    if (!interactionState) return;
+    const pt = getCanvasCoordsFromEvent(e);
+    const shp = excelShapes.find(s => s.id === interactionState.shapeId);
+    if (!shp) return;
+
+    if (interactionState.mode === 'create') {
+      shp.x2 = pt.x;
+      shp.y2 = pt.y;
+      if (shp.type === 'curve') {
+        const midX = (shp.x1 + shp.x2) / 2;
+        const midY = (shp.y1 + shp.y2) / 2;
+        const dx = shp.x2 - shp.x1;
+        const dy = shp.y2 - shp.y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const offset = Math.min(48, Math.max(16, len * 0.25));
+        shp.cx = midX + (-dy / len) * offset;
+        shp.cy = midY + (dx / len) * offset;
+      }
+      renderExcelShapesOverlay();
+    } else if (interactionState.mode === 'move') {
+      const dx = pt.x - interactionState.startX;
+      const dy = pt.y - interactionState.startY;
+      shp.x1 = interactionState.orig.x1 + dx;
+      shp.y1 = interactionState.orig.y1 + dy;
+      shp.x2 = interactionState.orig.x2 + dx;
+      shp.y2 = interactionState.orig.y2 + dy;
+      if (typeof interactionState.orig.cx === 'number') shp.cx = interactionState.orig.cx + dx;
+      if (typeof interactionState.orig.cy === 'number') shp.cy = interactionState.orig.cy + dy;
+      renderExcelShapesOverlay();
+    } else if (interactionState.mode === 'handle') {
+      const dx = pt.x - interactionState.startX;
+      const dy = pt.y - interactionState.startY;
+      if (interactionState.handleType === 'p1') {
+        shp.x1 = interactionState.orig.x1 + dx;
+        shp.y1 = interactionState.orig.y1 + dy;
+      } else if (interactionState.handleType === 'p2') {
+        shp.x2 = interactionState.orig.x2 + dx;
+        shp.y2 = interactionState.orig.y2 + dy;
+      } else if (interactionState.handleType === 'ctrl') {
+        shp.cx = (interactionState.orig.cx ?? ((shp.x1 + shp.x2) / 2)) + dx;
+        shp.cy = (interactionState.orig.cy ?? ((shp.y1 + shp.y2) / 2)) + dy;
+      }
+      renderExcelShapesOverlay();
+    }
+  });
+
+  window.addEventListener('mouseup', function() {
+    if (!interactionState) return;
+    const wasCreating = interactionState.mode === 'create';
+    const createdShape = excelShapes.find(s => s.id === interactionState.shapeId);
+    interactionState = null;
+
+    if (wasCreating && createdShape) {
+      const dist = Math.hypot(createdShape.x2 - createdShape.x1, createdShape.y2 - createdShape.y1);
+      if (dist < 8) {
+        if (createdShape.type === 'rect' || createdShape.type === 'ellipse' || createdShape.type === 'label') {
+          createdShape.x2 = createdShape.x1 + 78;
+          createdShape.y2 = createdShape.y1 + 34;
+        } else {
+          createdShape.x2 = createdShape.x1 + 80;
+          createdShape.y2 = createdShape.y1;
+          if (createdShape.type === 'curve') {
+            createdShape.cx = (createdShape.x1 + createdShape.x2) / 2;
+            createdShape.cy = createdShape.y1 - 24;
+          }
+        }
+      }
+      if (createdShape.type === 'label') {
+        const entered = prompt('Nhập nội dung chữ cho khung chữ:', createdShape.text || 'Ghi chú');
+        if (entered !== null) createdShape.text = entered.trim();
+      }
+      activeShapeTool = null;
+      updateShapeToolButtons();
+    }
+
+    saveExcelShapes(true);
+    renderExcelShapesOverlay();
+  });
+
+  window.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && activeShapeTool) {
+      activeShapeTool = null;
+      updateShapeToolButtons();
+    }
+    const activeTag = document.activeElement ? document.activeElement.tagName : '';
+    if (e.key === 'Delete' && isAdmin() && selectedShapeId && activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+      deleteSelectedShape();
+    }
+  });
+
+  function editShapeTextPrompt(shapeId) {
+    if (!isAdmin()) return;
+    const shp = excelShapes.find(s => s.id === shapeId);
+    if (!shp) return;
+    const nextTxt = prompt('Nhập nội dung chữ hiển thị trên Shape:', shp.text || '');
+    if (nextTxt === null) return;
+    shp.text = nextTxt.trim();
+    saveExcelShapes(true);
+    renderExcelShapesOverlay();
+  }
+
+  function getDashArray(dashType, strokeWidth) {
+    const w = Number(strokeWidth) || 2.5;
+    if (dashType === 'dashed') return `${Math.max(6, w * 3)},${Math.max(4, w * 2)}`;
+    if (dashType === 'dotted') return `${Math.max(2, w)},${Math.max(4, w * 2.2)}`;
+    return null;
+  }
+
+  function renderExcelShapesOverlay() {
+    const totalW = EXCEL_COLS * BASE_CELL_W;
+    const totalH = EXCEL_ROWS * BASE_CELL_H;
+    const wrap = document.getElementById('excelCanvasWrap');
+    const svg = document.getElementById('excelShapesSvgLayer');
+    const htmlLayer = document.getElementById('excelShapesHtmlLayer');
+    if (!wrap || !svg || !htmlLayer) return;
+
+    wrap.style.width = `${totalW}px`;
+    wrap.style.height = `${totalH}px`;
+    svg.setAttribute('width', totalW);
+    svg.setAttribute('height', totalH);
+    svg.style.width = `${totalW}px`;
+    svg.style.height = `${totalH}px`;
+    htmlLayer.style.width = `${totalW}px`;
+    htmlLayer.style.height = `${totalH}px`;
+
+    const svgParts = [`
+      <defs>
+        <marker id="arrowHeadRed" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7.5,3 z" fill="#dc2626" />
+        </marker>
+        <marker id="arrowHeadBlue" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7.5,3 z" fill="#0284c7" />
+        </marker>
+      </defs>
+    `];
+    const htmlParts = [];
+    const admin = isAdmin();
+
+    excelShapes.forEach(rawShp => {
+      const s = normalizeShapeItem(rawShp);
+      if (!s) return;
+      const isSel = admin && (s.id === selectedShapeId);
+      const strokeColor = s.stroke || '#0284c7';
+      const strokeW = s.strokeWidth || 2.5;
+      const dashAttr = getDashArray(s.dashType, strokeW);
+      const dashCss = dashAttr ? `stroke-dasharray="${dashAttr}"` : '';
+
+      if (s.type === 'line' || s.type === 'arrow') {
+        const markerAttr = s.type === 'arrow'
+          ? `marker-end="url(#${strokeColor.toLowerCase() === '#dc2626' ? 'arrowHeadRed' : 'arrowHeadBlue'})"`
+          : '';
+        svgParts.push(`
+          <g class="svg-shape-group" data-shape-id="${escapeHtml(s.id)}">
+            <line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke="transparent" stroke-width="12" style="cursor:${admin ? 'move' : 'default'};" />
+            <line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke="${escapeHtml(strokeColor)}" stroke-width="${strokeW}" ${dashCss} ${markerAttr} stroke-linecap="round" style="cursor:${admin ? 'move' : 'default'};" />
+            ${isSel ? `<line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="3,2" pointer-events="none" />` : ''}
+            ${s.text ? `<text x="${(s.x1 + s.x2) / 2}" y="${(s.y1 + s.y2) / 2 - 6}" text-anchor="middle" fill="${escapeHtml(strokeColor)}" font-size="${s.fontSize || 11}" font-weight="${s.bold ? '700' : '400'}">${escapeHtml(s.text)}</text>` : ''}
+            ${isSel ? `
+              <circle class="shape-handle" cx="${s.x1}" cy="${s.y1}" r="5" fill="#ffffff" stroke="#dc2626" stroke-width="2" onmousedown="startShapeHandleDrag(event, '${jsAttr(s.id)}', 'p1')" />
+              <circle class="shape-handle" cx="${s.x2}" cy="${s.y2}" r="5" fill="#ffffff" stroke="#dc2626" stroke-width="2" onmousedown="startShapeHandleDrag(event, '${jsAttr(s.id)}', 'p2')" />
+            ` : ''}
+          </g>
+        `);
+      } else if (s.type === 'curve') {
+        const cx = s.cx ?? ((s.x1 + s.x2) / 2);
+        const cy = s.cy ?? ((s.y1 + s.y2) / 2 - 20);
+        const dPath = `M ${s.x1} ${s.y1} Q ${cx} ${cy} ${s.x2} ${s.y2}`;
+        svgParts.push(`
+          <g class="svg-shape-group" data-shape-id="${escapeHtml(s.id)}">
+            <path d="${dPath}" fill="none" stroke="transparent" stroke-width="12" style="cursor:${admin ? 'move' : 'default'};" />
+            <path d="${dPath}" fill="none" stroke="${escapeHtml(strokeColor)}" stroke-width="${strokeW}" ${dashCss} stroke-linecap="round" style="cursor:${admin ? 'move' : 'default'};" />
+            ${isSel ? `<path d="${dPath}" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="3,2" pointer-events="none" />` : ''}
+            ${s.text ? `<text x="${cx}" y="${cy - 6}" text-anchor="middle" fill="${escapeHtml(strokeColor)}" font-size="${s.fontSize || 11}" font-weight="${s.bold ? '700' : '400'}">${escapeHtml(s.text)}</text>` : ''}
+            ${isSel ? `
+              <line x1="${s.x1}" y1="${s.y1}" x2="${cx}" y2="${cy}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2,2" pointer-events="none" />
+              <line x1="${s.x2}" y1="${s.y2}" x2="${cx}" y2="${cy}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2,2" pointer-events="none" />
+              <circle class="shape-handle" cx="${s.x1}" cy="${s.y1}" r="5" fill="#ffffff" stroke="#dc2626" stroke-width="2" onmousedown="startShapeHandleDrag(event, '${jsAttr(s.id)}', 'p1')" />
+              <circle class="shape-handle" cx="${cx}" cy="${cy}" r="5.5" fill="#7c3aed" stroke="#ffffff" stroke-width="2" title="Kéo để uốn cong" onmousedown="startShapeHandleDrag(event, '${jsAttr(s.id)}', 'ctrl')" />
+              <circle class="shape-handle" cx="${s.x2}" cy="${s.y2}" r="5" fill="#ffffff" stroke="#dc2626" stroke-width="2" onmousedown="startShapeHandleDrag(event, '${jsAttr(s.id)}', 'p2')" />
+            ` : ''}
+          </g>
+        `);
+      } else {
+        const left = Math.min(s.x1, s.x2);
+        const top = Math.min(s.y1, s.y2);
+        const width = Math.max(18, Math.abs(s.x2 - s.x1));
+        const height = Math.max(16, Math.abs(s.y2 - s.y1));
+        const shapeClass = s.type === 'ellipse' ? 'shape-ellipse' : (s.type === 'label' ? 'shape-label' : 'shape-rect');
+        const cssStyle = [
+          `left:${left}px`,
+          `top:${top}px`,
+          `width:${width}px`,
+          `height:${height}px`,
+          `font-size:${s.fontSize || 11}px`,
+          `font-weight:${s.bold ? '700' : '400'}`,
+          `font-style:${s.italic ? 'italic' : 'normal'}`,
+          `border-color:${escapeHtml(strokeColor)}`,
+          `border-width:${Math.max(1.5, Math.min(5, strokeW))}px`,
+          dashAttr ? `border-style:${s.dashType === 'dotted' ? 'dotted' : 'dashed'}` : '',
+          s.type === 'label' ? `color:${escapeHtml(strokeColor)}` : '',
+          !admin ? 'cursor:default;' : ''
+        ].filter(Boolean).join(';');
+
+        htmlParts.push(`
+          <div class="excel-shape-item ${shapeClass} ${isSel ? 'shape-selected' : ''}" data-shape-id="${escapeHtml(s.id)}" style="${cssStyle}" ${admin ? `ondblclick="editShapeTextPrompt('${jsAttr(s.id)}')"` : ''}>
+            <span>${escapeHtml(s.text || '')}</span>
+          </div>
+        `);
+      }
+    });
+
+    svg.innerHTML = svgParts.join('');
+    htmlLayer.innerHTML = htmlParts.join('');
+  }
+
+  function applyExcelZoom(scale, savePref = true) {
+    const clamped = Math.max(0.35, Math.min(2.0, Number(scale) || 1));
+    excelZoomScale = clamped;
+    const baseW = EXCEL_COLS * BASE_CELL_W;
+    const baseH = EXCEL_ROWS * BASE_CELL_H;
+    const scaledW = Math.round(baseW * clamped);
+    const scaledH = Math.round(baseH * clamped);
+
+    const box = document.getElementById('excelScaledBox');
+    const inner = document.getElementById('excelInnerScaler');
+    const slider = document.getElementById('excelZoomSlider');
+    const label = document.getElementById('excelZoomLabel');
+
+    if (box) { box.style.width = `${scaledW}px`; box.style.height = `${scaledH}px`; }
+    if (inner) {
+      inner.style.width = `${baseW}px`;
+      inner.style.height = `${baseH}px`;
+      inner.style.transform = `scale(${clamped})`;
+      inner.style.transformOrigin = 'top left';
+    }
+    const pct = Math.round(clamped * 100);
+    if (slider) slider.value = String(pct);
+    if (label) label.textContent = `${pct}%`;
+    if (savePref) localStorage.setItem('tvluu_excel_zoom_v1', String(clamped));
+  }
+
+  function zoomInExcel() { applyExcelZoom(excelZoomScale + 0.1, true); }
+  function zoomOutExcel() { applyExcelZoom(excelZoomScale - 0.1, true); }
+  function resetZoomExcel() { applyExcelZoom(1.0, true); }
+
+  function fitExcelToView(showToastMsg = false) {
+    const scrollEl = document.getElementById('excelGridScroll');
+    const availW = (scrollEl && scrollEl.clientWidth > 40) ? (scrollEl.clientWidth - 24) : (window.innerWidth - 60);
+    const baseW = EXCEL_COLS * BASE_CELL_W;
+    const fitScale = Math.max(0.35, Math.min(1.5, availW / baseW));
+    applyExcelZoom(Number(fitScale.toFixed(2)), true);
+    if (showToastMsg) showAppMessage(`Đã thu phóng sơ đồ vừa màn hình (${Math.round(fitScale * 100)}%).`, 'ok');
+  }
+
+  function updateDiagramSyncBadge() {
+    const badge = document.getElementById('diagramSyncMetaBadge');
+    if (!badge) return;
+    const cellCount = Object.keys(excelLotMap || {}).length;
+    const styleCount = Object.keys(excelCellStyles || {}).length;
+    const shapeCount = (excelShapes || []).length;
+    const rev = Number(excelMeta.revision) || 0;
+    const timeStr = excelMeta.updatedAt
+      ? new Date(excelMeta.updatedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+      : 'Mặc định';
+    badge.textContent = `📌 Trạng thái sơ đồ: ${cellCount} ô lô • ${styleCount} định dạng • ${shapeCount} hình vẽ • Bản v${rev} (${timeStr})`;
+  }
+
+  function renderExcelDiagram() {
+    const table = document.getElementById('excelDiagramTable');
+    if (!table) return;
+
+    const baseCellMeta = {};
+    EXCEL_BASE_CELLS.forEach(item => {
+      baseCellMeta[`${item.r},${item.c}`] = item;
+    });
+
+    const lotFrequency = {};
+    Object.values(excelLotMap).forEach(val => {
+      const k = (val || '').trim().toUpperCase();
+      if (k) lotFrequency[k] = (lotFrequency[k] || 0) + 1;
+    });
+
+    const lotsWithGpsSet = new Set(
+      lots.filter(l => l.lat && l.lng).map(l => (l.lotName || '').trim().toUpperCase()).filter(Boolean)
+    );
+
+    const rowsHtml = [];
+    for (let r = 0; r < EXCEL_ROWS; r++) {
+      const cellsHtml = [];
+      for (let c = 0; c < EXCEL_COLS; c++) {
+        const key = `${r},${c}`;
+        const base = baseCellMeta[key];
+        const mappedLot = (excelLotMap[key] !== undefined) ? String(excelLotMap[key]).trim() : '';
+        const st = excelCellStyles[key] || {};
+        const isSelected = isAdmin() && selectedExcelKey === key;
+
+        const cls = [];
+        if (base) {
+          if (base.t) cls.push('has-border-t');
+          if (base.ri) cls.push('has-border-r');
+          if (base.bo) cls.push('has-border-b');
+          if (base.le) cls.push('has-border-l');
+          if (base.thick) cls.push('has-thick');
+        }
+
+        const inlineStyles = [];
+        if (st.bold) inlineStyles.push('font-weight:800');
+        if (st.italic) inlineStyles.push('font-style:italic');
+        if (st.underline) inlineStyles.push('text-decoration:underline');
+        if (st.fontSize) inlineStyles.push(`font-size:${Number(st.fontSize)}px`);
+        if (st.color) inlineStyles.push(`color:${st.color}`);
+        if (st.bg) inlineStyles.push(`background:${st.bg}`);
+        if (st.align) inlineStyles.push(`text-align:${st.align}`);
+
+        if (st.borders && typeof st.borders === 'object') {
+          cls.push('custom-border-cell');
+          ['top', 'right', 'bottom', 'left'].forEach(side => {
+            const bCfg = st.borders[side];
+            if (bCfg && typeof bCfg === 'object') {
+              const bw = Number(bCfg.width) || 2.2;
+              const bc = bCfg.color || '#0f172a';
+              inlineStyles.push(`border-${side}:${bw}px solid ${bc}`);
+            }
+          });
+        }
+
+        if (isSelected) cls.push('selected-cell');
+        if (excelEditMode && isAdmin()) cls.push('edit-mode-cell');
+
+        if (mappedLot) {
+          cls.push('lot-cell');
+          const upper = mappedLot.toUpperCase();
+          const matches = findMatchingLotsByName(mappedLot);
+          if (matches.length === 0) cls.push('unmatched-lot');
+          if ((lotFrequency[upper] || 0) > 1 || matches.length > 1) cls.push('dup-lot');
+          if (lotsWithGpsSet.has(upper)) cls.push('has-gps-cell');
+          if (pinnedExcelLotName && pinnedExcelLotName.trim().toUpperCase() === upper) cls.push('pinned-cell');
+
+          const styleAttr = inlineStyles.length ? ` style="${inlineStyles.join(';')}"` : '';
+          cellsHtml.push(
+            `<td data-key="${key}" class="${cls.join(' ')}"${styleAttr} onmouseenter="onExcelLotHover(event, '${jsAttr(mappedLot)}', '${key}')" onmousemove="moveHoverTip(event)" onmouseleave="onExcelCellLeave()" onclick="onExcelLotClick(event, '${jsAttr(mappedLot)}', '${key}')">${escapeHtml(mappedLot)}</td>`
+          );
+        } else {
+          const displayTxt = (base && base.txt) ? base.txt : '';
+          const styleAttr = inlineStyles.length ? ` style="${inlineStyles.join(';')}"` : '';
+          cellsHtml.push(
+            `<td data-key="${key}" class="${cls.join(' ')}"${styleAttr} onmouseenter="onExcelEmptyHover(event, '${key}', '${jsAttr(displayTxt)}')" onmousemove="moveHoverTip(event)" onmouseleave="onExcelCellLeave()" onclick="onExcelEmptyCellClick(event, '${key}')">${escapeHtml(displayTxt)}</td>`
+          );
+        }
+      }
+      rowsHtml.push(`<tr>${cellsHtml.join('')}</tr>`);
+    }
+
+    table.innerHTML = rowsHtml.join('');
+    renderExcelShapesOverlay();
+    updateDiagramSyncBadge();
+    if (isAdmin()) syncToolbarToSelectedCell();
+  }
+
+  function onExcelEmptyCellClick(e, key) {
+    if (!isAdmin()) return;
+    if (activeShapeTool) return;
+    selectedExcelKey = key;
+    selectedShapeId = null;
+    syncToolbarToSelectedCell();
+    renderExcelDiagram();
+
+    if (excelEditMode) {
+      startInlineCellEditor(key, '');
+    } else {
+      showAppMessage(`Đã chọn ô ${keyToExcelRef(key)}. Có thể định dạng/vẽ Shape hoặc bấm 'Chế độ chỉnh tên ô' để nhập tên lô.`, 'info');
+    }
+  }
+
+  function startInlineCellEditor(key, initialValue) {
+    if (!isAdmin()) return;
+    const td = document.querySelector(`#excelDiagramTable td[data-key="${key}"]`);
+    if (!td) return;
+    if (td.querySelector('input.cell-inline-input')) return;
+
+    td.innerHTML = `<input type="text" class="cell-inline-input" value="${escapeHtml(initialValue)}" />`;
+    const input = td.querySelector('input.cell-inline-input');
+    input.focus();
+    input.select();
+
+    let committed = false;
+    const commit = (cancel = false) => {
+      if (committed) return;
+      committed = true;
+      if (cancel) { renderExcelDiagram(); return; }
+      const nextVal = input.value.trim();
+      if (nextVal) excelLotMap[key] = nextVal;
+      else delete excelLotMap[key];
+      saveExcelLotMap(true);
+      renderExcelDiagram();
+      if (nextVal) renderInspectorForLotName(nextVal);
+    };
+
+    input.addEventListener('keydown', function(ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); commit(false); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); commit(true); }
+    });
+    input.addEventListener('blur', function() { commit(false); });
+  }
+
+  function onExcelLotHover(e, lotName, key) {
+    if (excelEditMode || activeShapeTool) return;
+    const tip = document.getElementById('floatingHoverTip');
+    if (!tip) return;
+    const matches = findMatchingLotsByName(lotName);
+    if (matches.length === 0) {
+      tip.innerHTML = `<div><strong>Ô ${escapeHtml(lotName)}</strong> (${keyToExcelRef(key)})</div><div style="color:#fdba74;margin-top:3px;">Chưa khớp mã trong Danh sách Lô.${isAdmin() ? ' Nhấp để gán/sửa.' : ''}</div>`;
+    } else if (matches.length === 1) {
+      const m = matches[0];
+      const gpsText = (m.lat && m.lng) ? `GPS: ${m.lat}, ${m.lng}` : 'Chưa có GPS';
+      const infoLine = [m.lotCode ? `Mã: ${m.lotCode}` : '', m.plantYear ? `NT ${m.plantYear}` : '', m.area ? `${m.area} ha` : '', m.clone || ''].filter(Boolean).join(' • ');
+      tip.innerHTML = `<div style="font-size:13px;font-weight:700;color:#86efac;">Lô ${escapeHtml(m.lotName || lotName)}</div>${infoLine ? `<div style="margin-top:2px;">${escapeHtml(infoLine)}</div>` : ''}<div style="margin-top:2px;color:#bae6fd;">${escapeHtml(gpsText)}</div><div style="margin-top:4px;font-size:11px;color:#cbd5e1;">Nhấp vào ô để ghim thông tin &amp; dẫn đường</div>`;
+    } else {
+      tip.innerHTML = `<div style="font-size:13px;font-weight:700;color:#fde047;">Lô ${escapeHtml(lotName)} (${matches.length} bản ghi)</div><div style="margin-top:2px;">Nhấp vào ô để xem cả ${matches.length} lô trùng tên ở cột bên phải.</div>`;
+    }
+    tip.style.display = 'block';
+    moveHoverTip(e);
+    renderInspectorForLotName(lotName);
+  }
+
+  function onExcelEmptyHover(e, key, displayTxt) {
+    if (excelEditMode || activeShapeTool) return;
+    if (!isAdmin() && !displayTxt) return;
+    const tip = document.getElementById('floatingHoverTip');
+    if (!tip) return;
+    tip.innerHTML = displayTxt
+      ? `<div><strong>${escapeHtml(displayTxt)}</strong> (${keyToExcelRef(key)})</div>`
+      : `<div><strong>Ô trống ${keyToExcelRef(key)}</strong></div><div style="color:#bae6fd;margin-top:2px;">Nhấp chọn ô để định dạng, vẽ Shape hoặc gán tên lô.</div>`;
+    tip.style.display = 'block';
+    moveHoverTip(e);
+  }
+
+  function moveHoverTip(e) {
+    const tip = document.getElementById('floatingHoverTip');
+    if (!tip || tip.style.display === 'none') return;
+    const pad = 14;
+    let x = e.clientX + pad;
+    let y = e.clientY + pad;
+    const rect = tip.getBoundingClientRect();
+    if (x + rect.width > window.innerWidth - 10) x = Math.max(10, e.clientX - rect.width - pad);
+    if (y + rect.height > window.innerHeight - 10) y = Math.max(10, e.clientY - rect.height - pad);
+    tip.style.left = `${x}px`;
+    tip.style.top = `${y}px`;
+  }
+
+  function onExcelCellLeave() {
+    const tip = document.getElementById('floatingHoverTip');
+    if (tip) tip.style.display = 'none';
+    if (pinnedExcelLotName) renderInspectorForLotName(pinnedExcelLotName);
+  }
+
+  function onExcelLotClick(e, lotName, key) {
+    if (activeShapeTool) return;
+    if (isAdmin()) {
+      selectedExcelKey = key;
+      selectedShapeId = null;
+      syncToolbarToSelectedCell();
+    }
+    if (excelEditMode && isAdmin()) {
+      e.stopPropagation();
+      startInlineCellEditor(key, lotName);
+      return;
+    }
+    pinExcelLot(lotName, key);
+  }
+
+  function renderInspectorForLotName(lotName) {
+    const body = document.getElementById('inspectorBody');
+    const countBadge = document.getElementById('inspectorMatchCount');
+    if (!body || !countBadge) return;
+
+    const matches = findMatchingLotsByName(lotName);
+    const isPinned = pinnedExcelLotName && pinnedExcelLotName.trim().toUpperCase() === (lotName || '').trim().toUpperCase();
+    const cellKey = selectedExcelKey || Object.keys(excelLotMap).find(k => (excelLotMap[k] || '').trim().toUpperCase() === (lotName || '').trim().toUpperCase()) || '';
+
+    countBadge.textContent = `${matches.length} lô`;
+    countBadge.className = matches.length > 0 ? 'badge badge-ok' : 'badge badge-no';
+
+    const pinBanner = isPinned
+      ? `<div style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:6px 8px;border-radius:8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;"><span>📌 Đang ghim lô <strong>${escapeHtml(lotName)}</strong></span><button type="button" class="btn btn-sm btn-outline" style="padding:3px 7px;" onclick="unpinExcelLot()">Bỏ ghim</button></div>`
+      : '';
+
+    const adminCellActions = isAdmin() && cellKey
+      ? `<div style="display:flex;gap:6px;margin-bottom:8px;"><button type="button" class="btn btn-sm btn-outline" onclick="startInlineCellEditor('${cellKey}', '${jsAttr(lotName)}')">✏️ Sửa ô (${keyToExcelRef(cellKey)})</button><button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#fca5a5;" onclick="deleteExcelCellName('${cellKey}')">🗑️ Xóa tên ô</button></div>`
+      : '';
+
+    if (matches.length === 0) {
+      body.innerHTML = `${pinBanner}${adminCellActions}<div class="inspector-card dup-card"><div style="font-weight:700;color:#9a3412;margin-bottom:4px;">Ô trên sơ đồ: ${escapeHtml(lotName)}</div><div>Mã này chưa có trong <strong>Danh sách Sơ đồ Lô</strong>.</div>${isAdmin() ? `<div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-primary" onclick="openAddLotWithPrefill('${jsAttr(lotName)}')">➕ Thêm lô "${escapeHtml(lotName)}"</button></div>` : ''}</div>`;
+      return;
+    }
+
+    const cardsHtml = matches.map(m => {
+      const hasGps = Boolean(m.lat && m.lng);
+      const navUrl = hasGps ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(m.lat + ',' + m.lng)}&travelmode=driving` : '';
+      const details = [
+        m.lotCode ? `<div class="inspector-row"><strong>Mã số lô:</strong> ${escapeHtml(m.lotCode)}</div>` : '',
+        m.group ? `<div class="inspector-row"><strong>Cụm:</strong> ${escapeHtml(m.group)}</div>` : '',
+        m.plantYear ? `<div class="inspector-row"><strong>Năm trồng:</strong> ${escapeHtml(m.plantYear)}</div>` : '',
+        m.area ? `<div class="inspector-row"><strong>Diện tích:</strong> ${escapeHtml(m.area)} ha</div>` : '',
+        m.clone ? `<div class="inspector-row"><strong>Giống:</strong> ${escapeHtml(m.clone)}</div>` : '',
+        m.station ? `<div class="inspector-row"><strong>Trạm/Tổ:</strong> ${escapeHtml(m.station)}</div>` : '',
+        m.note ? `<div class="inspector-row"><strong>Ghi chú:</strong> ${escapeHtml(m.note)}</div>` : '',
+        hasGps ? `<div class="inspector-row"><strong>Tọa độ:</strong> <code>${escapeHtml(m.lat)}, ${escapeHtml(m.lng)}</code></div>` : `<div class="inspector-row" style="color:#94a3b8;"><strong>Tọa độ:</strong> Chưa gắn GPS</div>`
+      ].filter(Boolean).join('');
+
+      return `<div class="inspector-card ${matches.length > 1 ? 'dup-card' : ''}"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;"><span style="font-size:14px;font-weight:800;color:#14532d;">Lô ${escapeHtml(m.lotName || lotName)}</span><span class="badge ${hasGps ? 'badge-ok' : 'badge-no'}">${hasGps ? 'Có GPS' : 'Chưa GPS'}</span></div><div style="font-size:11.5px;color:#64748b;margin-bottom:6px;">${escapeHtml(m.id)}</div>${details}<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">${hasGps ? `<a class="btn btn-sm btn-primary" href="${navUrl}" target="_blank" rel="noopener">🧭 Dẫn đường</a>` : ''}${isAdmin() ? `<button type="button" class="btn btn-sm btn-outline" onclick="openEditModal('${jsAttr(m.id)}')">${hasGps ? '✏️ Sửa GPS/TT' : '📡 Gắn GPS'}</button>` : ''}</div></div>`;
+    }).join('');
+
+    body.innerHTML = pinBanner + adminCellActions + cardsHtml;
+  }
+
+  function openAddLotWithPrefill(prefillName) {
+    if (!isAdmin()) return;
+    openAddLotModal();
+    const nameInp = document.getElementById('newLotName');
+    if (nameInp && prefillName) nameInp.value = prefillName;
+  }
+
+  function updateStats() {
+    const total = lots.length;
+    const withGps = lots.filter(l => l.lat && l.lng).length;
+    document.getElementById('statsPill').textContent = `${withGps} / ${total} lô có tọa độ`;
+  }
+
+  function populateGroupFilter() {
+    const sel = document.getElementById('groupFilter');
+    const currentVal = sel.value;
+    const groups = [...new Set(lots.map(l => l.group).filter(Boolean))];
+    sel.innerHTML = '<option value="all">Tất cả cụm lô</option>' + groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+    if ([...sel.options].some(o => o.value === currentVal)) sel.value = currentVal;
+  }
+
+  function renderLots() {
+    const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+    const status = document.getElementById('statusFilter').value;
+    const group = document.getElementById('groupFilter').value;
+    const grid = document.getElementById('lotGrid');
+    const admin = isAdmin();
+
+    const filtered = lots.filter(item => {
+      const hasGps = Boolean(item.lat && item.lng);
+      if (status === 'has' && !hasGps) return false;
+      if (status === 'missing' && hasGps) return false;
+      if (group !== 'all' && item.group !== group) return false;
+      if (!q) return true;
+      const hay = `${item.id} ${item.lotName || ''} ${item.lotCode || ''} ${item.group || ''} ${item.station || ''} ${item.note || ''} ${item.plantYear || ''} ${item.clone || ''} ${item.area || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b;background:#fff;border-radius:12px;">Không tìm thấy mã lô phù hợp.</div>';
+      return;
+    }
+
+    grid.innerHTML = filtered.map(item => {
+      const hasGps = Boolean(item.lat && item.lng);
+      const mapsUrl = hasGps ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(item.lat + ',' + item.lng)}&travelmode=driving` : '#';
+      const subParts = [];
+      if (item.lotCode) subParts.push(`Mã: ${item.lotCode}`);
+      if (item.plantYear) subParts.push(`NT ${item.plantYear}`);
+      if (item.area) subParts.push(`${item.area} ha`);
+      if (item.clone) subParts.push(item.clone);
+      if (item.station) subParts.push(item.station);
+      if (item.note) subParts.push(item.note);
+      const metaText = subParts.length ? subParts.join(' • ') : (item.group || 'Đội Trần Văn Lưu');
+
+      return `<div class="lot-card ${hasGps ? 'has-gps' : ''}"><div class="lot-head"><div class="lot-code">${escapeHtml(item.lotName || item.id)}</div><span class="badge ${hasGps ? 'badge-ok' : 'badge-no'}">${hasGps ? 'Có GPS' : 'Chưa GPS'}</span></div><div style="font-size:11px;color:#475569;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(item.id)}">${escapeHtml(item.id)}</div><div class="lot-meta">${escapeHtml(metaText)}</div>${hasGps ? `<div class="lot-coords">${escapeHtml(item.lat)}, ${escapeHtml(item.lng)}</div>` : `<div class="lot-coords" style="background:#f8fafc;color:#94a3b8;">Chưa có tọa độ</div>`}<div class="lot-actions">${hasGps ? `<a class="btn btn-sm btn-primary" href="${mapsUrl}" target="_blank" rel="noopener">🧭 Dẫn đường</a>` : ''}${admin ? `<button type="button" class="btn btn-sm btn-outline" onclick="openEditModal('${jsAttr(item.id)}')">${hasGps ? '✏️ Sửa' : '📡 Gắn GPS'}</button>` : ''}</div></div>`;
+    }).join('');
+  }
+
+  function switchTab(tab) {
+    const gridBtn = document.getElementById('tabGridBtn');
+    const mapBtn = document.getElementById('tabMapBtn');
+    const excelBtn = document.getElementById('tabExcelBtn');
+    const gridPanel = document.getElementById('gridPanel');
+    const mapPanel = document.getElementById('mapPanel');
+    const excelPanel = document.getElementById('excelPanel');
+
+    gridBtn.classList.remove('active');
+    mapBtn.classList.remove('active');
+    excelBtn.classList.remove('active');
+    gridPanel.style.display = 'none';
+    mapPanel.style.display = 'none';
+    excelPanel.style.display = 'none';
+
+    if (tab === 'map') {
+      mapBtn.classList.add('active'); mapPanel.style.display = 'block'; initMapIfNeeded(); renderMapMarkers(true);
+      setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 120);
+    } else if (tab === 'excel') {
+      excelBtn.classList.add('active'); excelPanel.style.display = 'block'; renderExcelDiagram();
+      requestAnimationFrame(() => {
+        const savedZoom = localStorage.getItem('tvluu_excel_zoom_v1');
+        if (savedZoom) applyExcelZoom(parseFloat(savedZoom), false);
+        else fitExcelToView(false);
+      });
+    } else {
+      gridBtn.classList.add('active'); gridPanel.style.display = 'block';
+    }
+  }
+
+  function initMapIfNeeded() {
+    if (leafletMap) return;
+    leafletMap = L.map('map').setView([11.285, 106.36], 13);
+    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' });
+    const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' });
+    satellite.addTo(leafletMap);
+    L.control.layers({ 'Vệ tinh': satellite, 'Bản đồ đường': street }).addTo(leafletMap);
+    markersLayer = L.layerGroup().addTo(leafletMap);
+  }
+
+  function renderMapMarkers(shouldFitBounds = true) {
+    if (!markersLayer) return;
+    markersLayer.clearLayers();
+    const bounds = [];
+    lots.forEach(item => {
+      const gps = parseValidLatLng(item.lat, item.lng);
+      if (!gps) return;
+      const { lat, lng } = gps;
+      bounds.push([lat, lng]);
+      const labelText = item.lotName || item.id;
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+      const marker = L.marker([lat, lng]).addTo(markersLayer);
+      marker.bindTooltip(escapeHtml(labelText), {
+        permanent: true,
+        direction: 'top',
+        offset: [0, -24],
+        className: 'lot-map-label'
+      });
+      marker.bindPopup(
+        `<div style="min-width:185px">` +
+        `<div style="font-size:15px;font-weight:800;color:#14532d;margin-bottom:4px;">Lô ${escapeHtml(labelText)}</div>` +
+        `<div style="font-size:12px;color:#475569;margin-bottom:4px;">${escapeHtml(item.id)}</div>` +
+        `<div style="font-size:11.5px;color:#0f172a;margin-bottom:6px;">GPS: <code>${lat.toFixed(6)}, ${lng.toFixed(6)}</code></div>` +
+        `<div style="font-size:12px;color:#334155;margin-bottom:8px;">${escapeHtml(item.note || item.station || item.clone || '')}</div>` +
+        `<a href="${mapsUrl}" target="_blank" rel="noopener" style="display:inline-block;background:#15803d;color:#fff;padding:6px 10px;border-radius:8px;text-decoration:none;font-weight:700;font-size:12px;">🧭 Chỉ đường Google Maps</a>` +
+        `</div>`
+      );
+    });
+    if (shouldFitBounds && bounds.length > 0 && leafletMap) {
+      leafletMap.fitBounds(bounds, { padding: [32, 32], maxZoom: 15 });
+    }
+  }
+
+  function locateMeOnMap() {
+    initMapIfNeeded();
+    if (!navigator.geolocation) { showAppMessage('Thiết bị không hỗ trợ định vị GPS.', 'err'); return; }
+    navigator.geolocation.getCurrentPosition(pos => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      if (userCircle) leafletMap.removeLayer(userCircle);
+      userCircle = L.circle([latitude, longitude], { radius: Math.max(accuracy, 15), color: '#0284c7', fillColor: '#38bdf8', fillOpacity: 0.25 }).addTo(leafletMap).bindPopup('Vị trí hiện tại của bạn').openPopup();
+      leafletMap.setView([latitude, longitude], 16);
+    }, err => { showAppMessage('Không lấy được vị trí: ' + err.message, 'err'); }, { enableHighAccuracy: true, timeout: 10000 });
+  }
+
+  function openEditModal(id) {
+    if (!isAdmin()) { showAppMessage('Chỉ tài khoản Admin mới có quyền chỉnh sửa thông tin lô.', 'err'); return; }
+    const item = lots.find(x => x.id === id);
+    if (!item) return;
+    currentEditId = id;
+    document.getElementById('modalLotCode').textContent = item.lotName || item.id;
+    document.getElementById('lotIdInput').value = item.lotName || item.id;
+    document.getElementById('lotCodeInput').value = item.lotCode || '';
+    document.getElementById('groupInput').value = item.group || '';
+    document.getElementById('pasteCoords').value = '';
+    document.getElementById('latInput').value = item.lat || '';
+    document.getElementById('lngInput').value = item.lng || '';
+    document.getElementById('plantYearInput').value = item.plantYear || '';
+    document.getElementById('areaInput').value = item.area || '';
+    document.getElementById('cloneInput').value = item.clone || '';
+    document.getElementById('stationInput').value = item.station || '';
+    document.getElementById('noteInput').value = item.note || '';
+    document.getElementById('gpsStatus').textContent = item.updatedAt ? `Cập nhật lần cuối: ${item.updatedAt}` : 'Sẵn sàng bắt tín hiệu vệ tinh GPS từ thiết bị';
+    updateModalPreview();
+    document.getElementById('editModal').classList.add('open');
+  }
+
+  function closeModal() { document.getElementById('editModal').classList.remove('open'); currentEditId = null; }
+
+  function captureCurrentGPS() {
+    const statusEl = document.getElementById('gpsStatus');
+    if (!navigator.geolocation) { statusEl.textContent = 'Trình duyệt không hỗ trợ GPS.'; return; }
+    statusEl.textContent = '⏳ Đang dò tín hiệu vệ tinh GPS...';
+    navigator.geolocation.getCurrentPosition(pos => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      const acc = Math.round(pos.coords.accuracy);
+      document.getElementById('latInput').value = lat;
+      document.getElementById('lngInput').value = lng;
+      statusEl.textContent = `✅ Đã bắt tọa độ (±${acc}m): ${lat}, ${lng}`;
+      updateModalPreview();
+    }, err => { statusEl.textContent = `❌ Lỗi GPS: ${err.message}. Hãy bật Vị trí/GPS và cấp quyền cho trình duyệt.`; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
+  function parsePastedCoords(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    const parts = clean.split(/[\s,;/|]+/).filter(Boolean);
+    if (parts.length >= 2) {
+      const n1 = parseCoordinateNumber(parts[0]);
+      const n2 = parseCoordinateNumber(parts[1]);
+      if (Number.isFinite(n1) && Number.isFinite(n2)) {
+        document.getElementById('latInput').value = n1.toFixed(6);
+        document.getElementById('lngInput').value = n2.toFixed(6);
+        updateModalPreview();
+      }
+    }
+  }
+
+  function updateModalPreview() {
+    const parsed = parseValidLatLng(document.getElementById('latInput').value, document.getElementById('lngInput').value);
+    const box = document.getElementById('modalPreviewLink');
+    if (parsed) {
+      const url = `https://www.google.com/maps/dir/?api=1&destination=${parsed.latStr},${parsed.lngStr}&travelmode=driving`;
+      box.innerHTML = `<a href="${url}" target="_blank" rel="noopener" class="btn btn-sm btn-accent" style="width:100%;justify-content:center;text-decoration:none;">🧭 Kiểm tra đường đi trên Google Maps (${parsed.latStr}, ${parsed.lngStr})</a>`;
+    } else { box.innerHTML = ''; }
+  }
+
+  function saveLotGPS() {
+    if (!isAdmin() || !currentEditId) return;
+    const idx = lots.findIndex(x => x.id === currentEditId);
+    if (idx === -1) return;
+    const newLotName = document.getElementById('lotIdInput').value.trim();
+    if (!newLotName) { showAppMessage('Tên Lô không được để trống!', 'err'); return; }
+    const oldLotName = lots[idx].lotName || lots[idx].id;
+    const newLotCode = document.getElementById('lotCodeInput').value.trim();
+    const newArea = document.getElementById('areaInput').value.trim();
+    const newGroup = document.getElementById('groupInput').value.trim() || lots[idx].group || 'Bổ sung';
+    const rawLat = document.getElementById('latInput').value.trim();
+    const rawLng = document.getElementById('lngInput').value.trim();
+    let finalLat = '';
+    let finalLng = '';
+    if (rawLat || rawLng) {
+      const parsedGps = parseValidLatLng(rawLat, rawLng);
+      if (!parsedGps) {
+        showAppMessage('Tọa độ GPS không hợp lệ! Vĩ độ từ -90 đến 90, Kinh độ từ -180 đến 180.', 'err');
+        return;
+      }
+      finalLat = parsedGps.latStr;
+      finalLng = parsedGps.lngStr;
+    }
+    const newPlantYear = document.getElementById('plantYearInput').value.trim();
+    const newClone = document.getElementById('cloneInput').value.trim();
+    const newStation = document.getElementById('stationInput').value.trim();
+    const newNote = document.getElementById('noteInput').value.trim();
+
+    let nextId = lots[idx].id;
+    if (newLotName !== oldLotName || newLotCode !== (lots[idx].lotCode || '') || newArea !== (lots[idx].area || '')) {
+      const candidateId = newLotCode ? `${newLotName} • ${newLotCode}${newArea ? ` (${newArea} ha)` : ''}` : newLotName;
+      if (!lots.some((other, i) => i !== idx && other.id === candidateId)) nextId = candidateId;
+    }
+
+    lots[idx] = { ...lots[idx], id: nextId, lotName: newLotName, lotCode: newLotCode, group: newGroup, lat: finalLat, lng: finalLng, plantYear: newPlantYear, area: newArea, clone: newClone, station: newStation, note: newNote, updatedAt: new Date().toLocaleString('vi-VN') };
+    saveLots(true);
+    renderLots();
+    if (document.getElementById('mapPanel').style.display === 'block') renderMapMarkers();
+    if (document.getElementById('excelPanel').style.display === 'block') renderExcelDiagram();
+    closeModal();
+  }
+
+  function clearLotGPS() {
+    if (!isAdmin()) return;
+    document.getElementById('latInput').value = '';
+    document.getElementById('lngInput').value = '';
+    document.getElementById('pasteCoords').value = '';
+    updateModalPreview();
+  }
+
+  function deleteLotItem() {
+    if (!isAdmin() || !currentEditId) return;
+    const item = lots.find(x => x.id === currentEditId);
+    if (!item) return;
+    if (!confirm(`Bạn có chắc muốn xóa lô "${item.id}" khỏi danh sách?`)) return;
+    lots = lots.filter(x => x.id !== currentEditId);
+    saveLots(true);
+    renderLots();
+    if (document.getElementById('mapPanel').style.display === 'block') renderMapMarkers();
+    if (document.getElementById('excelPanel').style.display === 'block') renderExcelDiagram();
+    closeModal();
+  }
+
+  function openAddLotModal() {
+    if (!isAdmin()) { showAppMessage('Chỉ tài khoản Admin mới có quyền thêm lô mới.', 'err'); return; }
+    document.getElementById('newLotName').value = '';
+    document.getElementById('newLotCode').value = '';
+    document.getElementById('newLotGroup').value = 'Bổ sung';
+    document.getElementById('newLotPlantYear').value = '';
+    document.getElementById('newLotArea').value = '';
+    document.getElementById('newLotClone').value = '';
+    document.getElementById('newLotNote').value = '';
+    document.getElementById('addModal').classList.add('open');
+  }
+
+  function closeAddModal() { document.getElementById('addModal').classList.remove('open'); }
+
+  function confirmAddLot() {
+    if (!isAdmin()) return;
+    const lotName = document.getElementById('newLotName').value.trim();
+    const lotCode = document.getElementById('newLotCode').value.trim();
+    const group = document.getElementById('newLotGroup').value.trim() || 'Bổ sung';
+    const plantYear = document.getElementById('newLotPlantYear').value.trim();
+    const area = document.getElementById('newLotArea').value.trim();
+    const clone = document.getElementById('newLotClone').value.trim();
+    const note = document.getElementById('newLotNote').value.trim();
+
+    if (!lotName && !lotCode) { showAppMessage('Vui lòng nhập Tên Lô hoặc Mã số lô.', 'err'); return; }
+    const displayName = lotName || lotCode;
+    const uniqueId = lotCode ? `${displayName} • ${lotCode}${area ? ` (${area} ha)` : ''}` : displayName;
+
+    if (lots.some(x => x.id.toLowerCase() === uniqueId.toLowerCase())) { showAppMessage('Mã lô này đã tồn tại trong danh sách!', 'err'); return; }
+
+    lots.unshift({ id: uniqueId, lotName: displayName, lotCode, group, station: '', lat: '', lng: '', note, plantYear, area, clone, updatedAt: '' });
+    saveLots(true);
+    renderLots();
+    closeAddModal();
+  }
+
+  function exportCSV() {
+    if (!isAdmin()) return;
+    const headers = ['id', 'lotName', 'lotCode', 'group', 'plantYear', 'area', 'clone', 'station', 'lat', 'lng', 'note', 'updatedAt'];
+    const lines = [headers.join(',')];
+    lots.forEach(r => {
+      const row = headers.map(h => `"${String(r[h] || '').replace(/"/g, '""')}"`);
+      lines.push(row.join(','));
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ToaDo_GPS_Lo_TranVanLuu_2026.csv';
+    a.click();
+  }
+
+  function importData(event) {
+    if (!isAdmin()) return;
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const text = e.target.result;
+      try {
+        if (file.name.toLowerCase().endsWith('.json')) {
+          const parsed = JSON.parse(text);
+          const importedLots = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.lots) ? parsed.lots : null);
+          if (importedLots) {
+            lots = normalizeLotsArray(importedLots);
+            if (parsed && !Array.isArray(parsed) && parsed.diagram && typeof parsed.diagram === 'object') {
+              applyRemoteDiagramPayload(parsed.diagram);
+            }
+            saveLots(true);
+            renderLots();
+            if (document.getElementById('excelPanel').style.display === 'block') renderExcelDiagram();
+            showAppMessage('Đã nhập dữ liệu JSON thành công!', 'ok');
+          } else { showAppMessage('File JSON không đúng định dạng.', 'err'); }
+        } else {
+          const rows = text.split(/\r?\n/).filter(Boolean);
+          const mapById = new Map(lots.map(l => [l.id, l]));
+          rows.slice(1).forEach(line => {
+            const cols = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || [];
+            const clean = cols.map(c => c.replace(/^"|"$/g, '').replace(/""/g, '"').trim());
+            if (!clean[0]) return;
+            const id = clean[0];
+            const existing = mapById.get(id) || { id, lotName: id, lotCode: '', group: 'Bổ sung', station: '', lat: '', lng: '', note: '', plantYear: '', area: '', clone: '', updatedAt: '' };
+            existing.lotName = clean[1] || existing.lotName || id;
+            existing.lotCode = clean[2] !== undefined ? clean[2] : existing.lotCode;
+            existing.group = clean[3] || existing.group;
+            existing.plantYear = clean[4] !== undefined ? clean[4] : existing.plantYear;
+            existing.area = clean[5] !== undefined ? clean[5] : existing.area;
+            existing.clone = clean[6] !== undefined ? clean[6] : existing.clone;
+            existing.station = clean[7] !== undefined ? clean[7] : existing.station;
+            existing.lat = clean[8] !== undefined ? clean[8] : existing.lat;
+            existing.lng = clean[9] !== undefined ? clean[9] : existing.lng;
+            existing.note = clean[10] !== undefined ? clean[10] : existing.note;
+            existing.updatedAt = clean[11] || existing.updatedAt;
+            mapById.set(id, existing);
+          });
+          lots = [...mapById.values()];
+          saveLots(true);
+          renderLots();
+          showAppMessage('Đã nhập dữ liệu CSV thành công!', 'ok');
+        }
+      } catch (err) { showAppMessage('Lỗi đọc file: ' + err.message, 'err'); }
+      event.target.value = '';
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  loadLots();
+  lots = applySampleGpsIfAny(normalizeLotsArray(lots));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(lots));
+  loadExcelLotMap();
+  const savedGas = getGasUrl();
+  if (savedGas) {
+    document.getElementById('gasUrlInput').value = savedGas;
+    setSyncStatus('Đã cấu hình Web App', 'ok');
+  }
+  updateStats();
+  populateGroupFilter();
+  applyRolePermissions();
+  switchTab('excel');
+
+  if (savedGas) {
+    pullFromSheet(false);
+    autoSyncTimer = setInterval(() => {
+      if (!isPushing && !isPulling && !hasUnsyncedLocalEdits && !pendingPushScope && Date.now() >= syncErrorBackoffUntil) {
+        pullFromSheet(false);
+      }
+    }, 60000);
+  }
+</script>
+</body>
+</html>
