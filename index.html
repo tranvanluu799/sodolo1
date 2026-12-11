@@ -223,6 +223,97 @@
       box-shadow: 0 1px 3px rgba(0,0,0,0.1);
     }
 
+
+    /* Hộp Vị trí hiện tại & Chia sẻ nhanh */
+    .quick-gps-card {
+      background: linear-gradient(135deg, #f0fdf4, #ecfeff);
+      border: 1px solid #86efac;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 6px rgba(21, 128, 61, 0.08);
+      display: none;
+    }
+    .quick-gps-card.open { display: block; }
+    .quick-gps-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .quick-gps-coords-box {
+      background: #ffffff;
+      border: 1px dashed #16a34a;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #14532d;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .quick-gps-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+    .quick-gps-assign {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #bbf7d0;
+    }
+    .quick-gps-assign select {
+      flex: 1;
+      min-width: 190px;
+      padding: 6px 9px;
+      border: 1px solid #86efac;
+      border-radius: 7px;
+      font-size: 12.5px;
+      background: #fff;
+    }
+    .device-role-hint {
+      font-size: 11.5px;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 10px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 768px) {
+      header { padding: 11px 12px; }
+      .header-title h1 { font-size: 15.5px; }
+      .header-title p { display: none; }
+      .container { padding: 0 10px; margin-top: 10px; }
+      .toolbar { gap: 8px; }
+      .filters { width: 100%; }
+      .filters input.search-box { min-width: 100%; font-size: 14px; padding: 10px 12px; }
+      .filters select { flex: 1; min-width: 46%; font-size: 13px; padding: 9px 8px; }
+      .view-tabs { width: 100%; justify-content: space-between; }
+      .view-tabs .tab-btn { flex: 1; text-align: center; padding: 8px 6px; font-size: 12.5px; }
+      .lot-grid { grid-template-columns: 1fr; }
+      .lot-card .lot-actions .btn { flex: 1; justify-content: center; padding: 9px 10px; font-size: 13px; }
+      .mobile-hide-edit-hint { display: inline !important; }
+    }
+
     .lot-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
@@ -741,6 +832,38 @@
     </div>
   </div>
 
+  <div class="device-role-hint" id="deviceRoleHint">
+    <span id="deviceRoleHintText">📱 <strong>Chế độ thực địa:</strong> Bấm <em>"📍 Vị trí của tôi"</em> để lấy tọa độ đang đứng &amp; gửi nhanh qua Zalo/tin nhắn, hoặc chọn lô để dẫn đường.</span>
+    <span class="mobile-hide-edit-hint" style="display:none;color:#0369a1;font-weight:600;">💡 Vẽ/sửa sơ đồ nên thao tác trên máy tính</span>
+  </div>
+
+  <div class="quick-gps-card" id="quickGpsCard">
+    <div class="quick-gps-header">
+      <strong style="font-size:13.5px;color:#14532d;">📡 Vị trí GPS đang đứng tại thực địa</strong>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span id="quickGpsAccBadge" class="badge badge-ok">Đang định vị...</span>
+        <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;" onclick="closeQuickGpsCard()">✕</button>
+      </div>
+    </div>
+    <div class="quick-gps-coords-box">
+      <span id="quickGpsCoordsText">Đang bắt tín hiệu vệ tinh GPS...</span>
+      <span id="quickGpsTimeText" style="font-size:11.5px;color:#64748b;font-weight:500;"></span>
+    </div>
+    <div class="quick-gps-actions">
+      <button type="button" class="btn btn-sm btn-primary" onclick="captureQuickCurrentGPS()">🔄 Lấy lại GPS</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="copyQuickGpsCoords()">📋 Copy tọa độ</button>
+      <button type="button" class="btn btn-sm btn-accent" onclick="copyQuickGpsMapLink()">🔗 Copy link Google Maps</button>
+      <button type="button" class="btn btn-sm btn-warn" onclick="shareQuickGpsLocation()">📤 Gửi vị trí (Zalo/SMS)</button>
+      <a id="quickGpsOpenMapBtn" class="btn btn-sm btn-outline" href="#" target="_blank" rel="noopener" style="display:none;">🗺️ Xem bản đồ</a>
+    </div>
+    <div class="quick-gps-assign admin-only" data-admin-display="flex" style="display:none;">
+      <select id="quickAssignLotSelect">
+        <option value="">-- Chọn lô để lưu tọa độ điểm mốc này --</option>
+      </select>
+      <button type="button" class="btn btn-sm btn-primary" onclick="assignQuickGpsToSelectedLot()">💾 Lưu làm điểm mốc lô</button>
+    </div>
+  </div>
+
   <div class="toolbar">
     <div class="filters">
       <input type="text" id="searchInput" class="search-box" placeholder="🔍 Tìm mã lô (VD: 73A, TL183, RRIV124, năm trồng...)" oninput="renderLots()" />
@@ -755,6 +878,7 @@
     </div>
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <button type="button" class="btn btn-accent btn-sm" onclick="captureQuickCurrentGPS()">📍 Vị trí của tôi &amp; Chia sẻ</button>
       <button type="button" class="btn btn-primary btn-sm admin-only" data-admin-display="inline-flex" style="display:none;" onclick="openAddLotModal()">➕ Thêm lô</button>
       <button type="button" class="btn btn-outline btn-sm admin-only" data-admin-display="inline-flex" style="display:none;" onclick="exportCSV()">💾 Xuất CSV</button>
       <label class="btn btn-outline btn-sm admin-only" data-admin-display="inline-flex" style="display:none; cursor:pointer;">
@@ -1394,6 +1518,8 @@ function jsonResponse_(obj) {
   const EXCEL_META_KEY = 'tvluu_excel_diagram_meta_2026_v1';
   const ROLE_STORAGE_KEY = 'tvluu_sodo_user_role_2026_v1';
   const ADMIN_PASS_KEY = 'tvluu_sodo_admin_pass_2026_v1';
+  // Dán link Web App Google Apps Script cố định của đơn vị vào giữa dấu nháy đơn bên dưới:
+  const DEFAULT_GAS_URL = '';
   const GAS_URL_KEY = 'tvluu_sodo_gps_gas_url_2026';
   const DEFAULT_ADMIN_PIN = '1234';
 
@@ -1497,16 +1623,23 @@ function jsonResponse_(obj) {
   }
 
   function getGasUrl() {
-    return (localStorage.getItem(GAS_URL_KEY) || '').trim();
+    const fixed = String(DEFAULT_GAS_URL || '').trim();
+    const override = (localStorage.getItem(GAS_URL_KEY) || '').trim();
+    return override || fixed;
   }
 
   function saveGasUrl(val) {
     if (!isAdmin()) return;
     const clean = String(val || '').trim();
-    localStorage.setItem(GAS_URL_KEY, clean);
-    syncErrorBackoffUntil = 0;
     if (clean) {
-      setSyncStatus('Đã lưu URL Web App', 'ok');
+      localStorage.setItem(GAS_URL_KEY, clean);
+    } else {
+      localStorage.removeItem(GAS_URL_KEY);
+    }
+    const activeUrl = getGasUrl();
+    syncErrorBackoffUntil = 0;
+    if (activeUrl) {
+      setSyncStatus(clean ? 'Đã lưu URL Web App tùy chỉnh' : 'Đang dùng URL cố định mặc định', 'ok');
       if (hasUnsyncedLocalEdits) {
         pushToSheet(true, 'all');
       } else {
@@ -1515,6 +1648,142 @@ function jsonResponse_(obj) {
     } else {
       setSyncStatus('Chưa kết nối', '');
     }
+  }
+
+  // ===== CHỨC NĂNG LẤY VỊ TRÍ ĐANG ĐỨNG & CHIA SẺ NHANH =====
+  let lastQuickGps = null;
+
+  function populateQuickAssignSelect() {
+    const sel = document.getElementById('quickAssignLotSelect');
+    if (!sel) return;
+    const prev = sel.value;
+    const options = lots.map(l => {
+      const label = `${l.lotName || l.id}${l.lotCode ? ' • ' + l.lotCode : ''}${l.lat && l.lng ? ' (đã có GPS)' : ' (chưa GPS)'}`;
+      return `<option value="${escapeHtml(l.id)}">${escapeHtml(label)}</option>`;
+    });
+    sel.innerHTML = '<option value="">-- Chọn lô để lưu tọa độ điểm mốc này --</option>' + options.join('');
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  }
+
+  function closeQuickGpsCard() {
+    const card = document.getElementById('quickGpsCard');
+    if (card) card.classList.remove('open');
+  }
+
+  function captureQuickCurrentGPS() {
+    const card = document.getElementById('quickGpsCard');
+    const coordsEl = document.getElementById('quickGpsCoordsText');
+    const accEl = document.getElementById('quickGpsAccBadge');
+    const timeEl = document.getElementById('quickGpsTimeText');
+    const mapBtn = document.getElementById('quickGpsOpenMapBtn');
+
+    if (card) card.classList.add('open');
+    populateQuickAssignSelect();
+
+    if (!navigator.geolocation) {
+      if (coordsEl) coordsEl.textContent = 'Trình duyệt không hỗ trợ định vị GPS.';
+      if (accEl) { accEl.textContent = 'Không hỗ trợ'; accEl.className = 'badge badge-no'; }
+      return;
+    }
+
+    if (coordsEl) coordsEl.textContent = '⏳ Đang dò tín hiệu vệ tinh GPS tại chỗ...';
+    if (accEl) { accEl.textContent = 'Đang dò...'; accEl.className = 'badge badge-no'; }
+
+    navigator.geolocation.getCurrentPosition(pos => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      const acc = Math.round(pos.coords.accuracy);
+      const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const mapUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+
+      lastQuickGps = { lat, lng, acc, timeStr, mapUrl };
+      if (coordsEl) coordsEl.textContent = `${lat}, ${lng}`;
+      if (accEl) {
+        accEl.textContent = `Sai số ±${acc}m`;
+        accEl.className = acc <= 25 ? 'badge badge-ok' : 'badge badge-no';
+      }
+      if (timeEl) timeEl.textContent = `Lúc ${timeStr}`;
+      if (mapBtn) {
+        mapBtn.href = mapUrl;
+        mapBtn.style.display = 'inline-flex';
+      }
+      showAppMessage(`Đã lấy tọa độ hiện tại: ${lat}, ${lng} (±${acc}m)`, 'ok');
+    }, err => {
+      if (coordsEl) coordsEl.textContent = `❌ Không lấy được GPS: ${err.message}`;
+      if (accEl) { accEl.textContent = 'Lỗi GPS'; accEl.className = 'badge badge-no'; }
+      showAppMessage('Vui lòng bật Vị trí (GPS) và cấp quyền truy cập vị trí cho trình duyệt.', 'err');
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
+  function copyQuickGpsCoords() {
+    if (!lastQuickGps) {
+      captureQuickCurrentGPS();
+      return;
+    }
+    const text = `${lastQuickGps.lat}, ${lastQuickGps.lng}`;
+    navigator.clipboard.writeText(text).then(() => {
+      showAppMessage(`Đã sao chép tọa độ: ${text}`, 'ok');
+    }).catch(() => {
+      prompt('Sao chép tọa độ dưới đây:', text);
+    });
+  }
+
+  function copyQuickGpsMapLink() {
+    if (!lastQuickGps) {
+      captureQuickCurrentGPS();
+      return;
+    }
+    const shareText = `Vị trí thực địa Đội Trần Văn Lưu (${lastQuickGps.lat}, ${lastQuickGps.lng} ±${lastQuickGps.acc}m): ${lastQuickGps.mapUrl}`;
+    navigator.clipboard.writeText(shareText).then(() => {
+      showAppMessage('Đã sao chép nội dung kèm link Google Maps — sẵn sàng dán vào Zalo!', 'ok');
+    }).catch(() => {
+      prompt('Sao chép link vị trí dưới đây:', shareText);
+    });
+  }
+
+  function shareQuickGpsLocation() {
+    if (!lastQuickGps) {
+      captureQuickCurrentGPS();
+      return;
+    }
+    const shareTitle = 'Vị trí thực địa — Đội Sản Xuất Trần Văn Lưu';
+    const shareText = `Vị trí đang đứng (${lastQuickGps.lat}, ${lastQuickGps.lng}, sai số ±${lastQuickGps.acc}m)`;
+    if (navigator.share) {
+      navigator.share({
+        title: shareTitle,
+        text: shareText,
+        url: lastQuickGps.mapUrl
+      }).catch(() => {});
+    } else {
+      copyQuickGpsMapLink();
+    }
+  }
+
+  function assignQuickGpsToSelectedLot() {
+    if (!isAdmin()) {
+      showAppMessage('Chỉ tài khoản Admin mới có quyền lưu tọa độ vào lô.', 'err');
+      return;
+    }
+    if (!lastQuickGps) {
+      showAppMessage('Vui lòng lấy tọa độ GPS hiện tại trước.', 'err');
+      return;
+    }
+    const sel = document.getElementById('quickAssignLotSelect');
+    const lotId = sel ? sel.value : '';
+    if (!lotId) {
+      showAppMessage('Vui lòng chọn một lô trong danh sách để lưu điểm mốc.', 'err');
+      return;
+    }
+    const idx = lots.findIndex(x => x.id === lotId);
+    if (idx === -1) return;
+    lots[idx].lat = lastQuickGps.lat;
+    lots[idx].lng = lastQuickGps.lng;
+    lots[idx].updatedAt = new Date().toLocaleString('vi-VN');
+    saveLots(true);
+    renderLots();
+    populateQuickAssignSelect();
+    if (document.getElementById('excelPanel').style.display === 'block') renderExcelDiagram();
+    showAppMessage(`Đã lưu điểm mốc GPS cho lô "${lots[idx].lotName || lots[idx].id}"!`, 'ok');
   }
 
   function colIndexToExcelLetter(c) {
@@ -2088,6 +2357,14 @@ function jsonResponse_(obj) {
         toggleBtn.textContent = '🛠️ Chế độ chỉnh tên ô';
       }
     }
+
+    const hintTextEl = document.getElementById('deviceRoleHintText');
+    if (hintTextEl) {
+      hintTextEl.innerHTML = admin
+        ? '🛡️ <strong>Chế độ Quản trị (Admin):</strong> Nên chỉnh sửa sơ đồ, vẽ hình &amp; đồng bộ Sheet trên <strong>máy tính/tablet</strong>; đi thực địa dùng điện thoại để bắt &amp; lưu điểm mốc GPS.'
+        : '📱 <strong>Chế độ Người xem (Thực địa):</strong> Bấm <em>"📍 Vị trí của tôi &amp; Chia sẻ"</em> để gửi vị trí đang đứng qua Zalo/SMS, hoặc chọn lô để mở dẫn đường.';
+    }
+    populateQuickAssignSelect();
 
     renderLots();
     if (document.getElementById('excelPanel') && document.getElementById('excelPanel').style.display === 'block') {
@@ -3450,13 +3727,15 @@ function jsonResponse_(obj) {
   loadExcelLotMap();
   const savedGas = getGasUrl();
   if (savedGas) {
-    document.getElementById('gasUrlInput').value = savedGas;
-    setSyncStatus('Đã cấu hình Web App', 'ok');
+    const gasInp = document.getElementById('gasUrlInput');
+    if (gasInp) gasInp.value = savedGas;
+    setSyncStatus(DEFAULT_GAS_URL ? 'Đã kết nối URL cố định của đội' : 'Đã cấu hình Web App', 'ok');
   }
   updateStats();
   populateGroupFilter();
   applyRolePermissions();
-  switchTab('excel');
+  // Trên điện thoại màn hình nhỏ (< 640px), ưu tiên mở Danh sách lô để tra cứu & dẫn đường nhanh; máy tính/tablet mở Sơ đồ Excel
+  switchTab(window.innerWidth < 640 ? 'grid' : 'excel');
 
   if (savedGas) {
     pullFromSheet(false);
